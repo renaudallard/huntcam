@@ -66,6 +66,18 @@ The camera only speaks plain HTTP, so cleartext traffic is allowed.
 The APK lands at `app/build/outputs/apk/debug/huntcam-X.Y.Z.apk`. The
 debug build uses the application id `it.allard.huntcam.debug`.
 
+`./gradlew assembleRelease` builds
+`app/build/outputs/apk/release/huntcam-X.Y.Z.apk`, signed when these
+Gradle properties are set (typically in `~/.gradle/gradle.properties`),
+unsigned otherwise:
+
+```
+HUNTCAM_KEYSTORE_PATH=/path/to/huntcam-release.jks
+HUNTCAM_KEYSTORE_PASSWORD=...
+HUNTCAM_KEY_ALIAS=...
+HUNTCAM_KEY_PASSWORD=...
+```
+
 Resource processing needs an x86-64 machine: the `aapt2` AGP downloads
 is an x86-64 binary, and Debian's arm64 one is too old for platform 36.
 

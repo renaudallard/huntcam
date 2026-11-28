@@ -12,12 +12,29 @@ android {
         minSdk = 31
         targetSdk = 36
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "0.0.1"
 
         // The cameras' own apps only ship arm64 code, and the TrailCam
         // native library this app will load later exists for arm64 only.
         ndk {
             abiFilters += "arm64-v8a"
+        }
+    }
+
+    signingConfigs {
+        create("release") {
+            val path = providers.gradleProperty("HUNTCAM_KEYSTORE_PATH").orNull
+            val keystoreFile = path?.let { file(it) }
+            if (keystoreFile != null && keystoreFile.isFile) {
+                storeFile = keystoreFile
+                storePassword = providers.gradleProperty("HUNTCAM_KEYSTORE_PASSWORD").orNull
+                keyAlias = providers.gradleProperty("HUNTCAM_KEY_ALIAS").orNull
+                keyPassword = providers.gradleProperty("HUNTCAM_KEY_PASSWORD").orNull
+                enableV2Signing = true
+                enableV3Signing = true
+            } else if (path != null) {
+                logger.warn("HUNTCAM_KEYSTORE_PATH=$path does not exist; release will be unsigned.")
+            }
         }
     }
 
@@ -32,6 +49,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            val releaseSigning = signingConfigs.getByName("release")
+            if (releaseSigning.storeFile != null) {
+                signingConfig = releaseSigning
+            }
         }
     }
 
