@@ -54,6 +54,7 @@ interface Camera {
     /** Where the live view of [mode] can be played from. */
     fun liveUrl(mode: CaptureMode): String
 
+    /** May leave capture mode, call [setMode] afterwards, also when it fails. */
     suspend fun listMedia(): List<MediaFile>
     suspend fun thumbnail(file: MediaFile): ByteArray?
     suspend fun download(file: MediaFile, out: OutputStream)

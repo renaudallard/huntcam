@@ -164,7 +164,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun loadMedia() = command {
-        _media.value = it.listMedia()
+        try {
+            _media.value = it.listMedia()
+        } catch (e: IOException) {
+            // Listing switched the camera to playback, put it back in the
+            // mode the live screen shows.
+            try {
+                it.setMode(_mode.value)
+            } catch (_: IOException) {
+            }
+            throw e
+        }
     }
 
     /** Back from the file list: put the camera in capture mode again. */
