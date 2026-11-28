@@ -57,6 +57,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.time.LocalDateTime
 
+/** This list with the first element matching [same] replaced by [item], or [item] appended. */
+internal fun <T> List<T>.replaceOrAppend(item: T, same: (T) -> Boolean): List<T> {
+    val i = indexOfFirst(same)
+    return if (i < 0) this + item else toMutableList().also { it[i] = item }
+}
+
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val scanner = CameraScanner(app)
     private var scanJob: Job? = null
@@ -128,9 +134,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // The camera's own app scans for 40 seconds.
                 withTimeoutOrNull(SCAN_MS) {
                     scanner.scan().collect { cam ->
-                        _found.update { list ->
-                            list.filterNot { it.device.address == cam.device.address } + cam
-                        }
+                        // Keep discovery order: a camera seen again only gets its signal updated.
+                        _found.update { list -> list.replaceOrAppend(cam) { it.device.address == cam.device.address } }
                     }
                 }
             } catch (e: IOException) {
