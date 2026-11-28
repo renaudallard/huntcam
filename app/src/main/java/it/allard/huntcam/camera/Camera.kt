@@ -70,7 +70,8 @@ interface Camera {
     /** When [file] was shot, read from the file itself, or null when it does not say. */
     suspend fun captureTime(file: MediaFile): LocalDateTime?
 
-    suspend fun download(file: MediaFile, out: OutputStream)
+    /** Copy [file] into [out], telling [progress] the percentage done. */
+    suspend fun download(file: MediaFile, out: OutputStream, progress: (Int) -> Unit = {})
     suspend fun delete(file: MediaFile): Boolean
 }
 

@@ -61,7 +61,13 @@ internal class WildlifeHttp(@Volatile var host: String) {
         return buf.toByteArray()
     }
 
-    suspend fun stream(path: String, out: OutputStream, limit: Int = 0): Unit = withContext(Dispatchers.IO) {
+    /** [progress] gets the percentage done when the camera tells the length. */
+    suspend fun stream(
+        path: String,
+        out: OutputStream,
+        limit: Int = 0,
+        progress: (Int) -> Unit = {},
+    ): Unit = withContext(Dispatchers.IO) {
         // Paths are sent as the camera's app sends them, backslashes included.
         val c = URL("http://$host$path").openConnection() as HttpURLConnection
         val start = System.nanoTime()
@@ -76,7 +82,8 @@ internal class WildlifeHttp(@Volatile var host: String) {
             if (code != HttpURLConnection.HTTP_OK && !(limit > 0 && code == HttpURLConnection.HTTP_PARTIAL)) {
                 throw IOException("HTTP $code for $path")
             }
-            val n = c.inputStream.use { if (limit > 0) copyAtMost(it, out, limit) else it.copyTo(out) }
+            val length = c.contentLengthLong
+            val n = c.inputStream.use { if (limit > 0) copyAtMost(it, out, limit) else copy(it, out, length, progress) }
             AppLog.i(TAG, "GET $path -> $code ${n}B in ${(System.nanoTime() - start) / 1_000_000}ms")
         } catch (e: IOException) {
             AppLog.w(TAG, "GET $path failed after ${(System.nanoTime() - start) / 1_000_000}ms: $e")
@@ -84,6 +91,24 @@ internal class WildlifeHttp(@Volatile var host: String) {
         } finally {
             c.disconnect()
         }
+    }
+
+    private fun copy(input: InputStream, out: OutputStream, length: Long, progress: (Int) -> Unit): Long {
+        val buf = ByteArray(65_536)
+        var n = 0L
+        var last = -1
+        while (true) {
+            val r = input.read(buf)
+            if (r < 0) break
+            out.write(buf, 0, r)
+            n += r
+            val pct = if (length > 0) (n * 100 / length).toInt() else -1
+            if (pct != last) {
+                last = pct
+                progress(pct)
+            }
+        }
+        return n
     }
 
     private fun copyAtMost(input: InputStream, out: OutputStream, limit: Int): Long {

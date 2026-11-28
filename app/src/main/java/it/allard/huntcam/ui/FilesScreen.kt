@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -44,6 +45,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -73,6 +75,7 @@ import java.time.format.FormatStyle
 @Composable
 fun FilesScreen(vm: AppViewModel) {
     val media by vm.media.collectAsStateWithLifecycle()
+    val saving by vm.saving.collectAsStateWithLifecycle()
     var toDelete by remember { mutableStateOf<MediaFile?>(null) }
     val files = media.orEmpty()
 
@@ -85,6 +88,23 @@ fun FilesScreen(vm: AppViewModel) {
                 }
             },
         )
+        saving?.let { s ->
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text(
+                    if (s.percent < 0) {
+                        stringResource(R.string.saving_unknown, s.name)
+                    } else {
+                        stringResource(R.string.saving, s.name, s.percent)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (s.percent < 0) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                } else {
+                    LinearProgressIndicator(progress = { s.percent / 100f }, modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
         if (files.isEmpty()) {
             Text(stringResource(R.string.no_files), Modifier.padding(16.dp))
         }
@@ -96,7 +116,9 @@ fun FilesScreen(vm: AppViewModel) {
                     supportingContent = { Details(vm, f) },
                     trailingContent = {
                         Row {
-                            TextButton(onClick = { vm.download(f) }) { Text(stringResource(R.string.save)) }
+                            TextButton(onClick = { vm.download(f) }, enabled = saving == null) {
+                                Text(stringResource(R.string.save))
+                            }
                             TextButton(onClick = { toDelete = f }) { Text(stringResource(R.string.delete)) }
                         }
                     },

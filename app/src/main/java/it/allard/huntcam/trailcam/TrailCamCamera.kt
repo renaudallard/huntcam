@@ -215,9 +215,9 @@ class TrailCamCamera(
     /* The listing already carries the camera's clock. */
     override suspend fun captureTime(file: MediaFile): LocalDateTime? = file.time
 
-    override suspend fun download(file: MediaFile, out: OutputStream) {
+    override suspend fun download(file: MediaFile, out: OutputStream, progress: (Int) -> Unit) {
         val (type, dir, num) = address(file)
-        ArLink.download(handle, type, dir, num, out)
+        ArLink.download(handle, type, dir, num, out, progress)
     }
 
     override suspend fun delete(file: MediaFile): Boolean {

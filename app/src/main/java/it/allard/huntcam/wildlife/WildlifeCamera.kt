@@ -334,7 +334,8 @@ class WildlifeCamera(
         }
     }
 
-    override suspend fun download(file: MediaFile, out: OutputStream) = http.stream(file.id, out)
+    override suspend fun download(file: MediaFile, out: OutputStream, progress: (Int) -> Unit) =
+        http.stream(file.id, out, progress = progress)
 
     override suspend fun delete(file: MediaFile): Boolean = http.ok("4003", str = cameraPath(file.id))
 

@@ -46,6 +46,8 @@
     <string name="delete">Delete</string>
     <string name="delete_title">Delete from the camera?</string>
     <string name="saved">Saved %1$s</string>
+    <string name="saving">Saving %1$s… %2$d%%</string>
+    <string name="saving_unknown">Saving %1$s…</string>
 
     <!-- Common -->
     <string name="ok">OK</string>
@@ -57,6 +59,6 @@
     <string name="err_mode">The camera refused the mode change</string>
     <string name="err_photo">The camera did not take the photo</string>
     <string name="err_record">The camera refused to record</string>
-    <string name="err_download">Download failed</string>
+    <string name="err_download">Could not save %1$s: %2$s</string>
     <string name="err_delete">The camera did not delete the file</string>
 </resources>

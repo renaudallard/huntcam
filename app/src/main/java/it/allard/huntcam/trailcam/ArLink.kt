@@ -65,7 +65,7 @@ internal object ArLink : ArLinkApi.Listener {
     private val replies = ConcurrentHashMap<Int, CompletableDeferred<String>>()
     private val thumbs = ConcurrentHashMap<Pair<Int, Int>, CompletableDeferred<ByteArray>>()
     private val thumbLock = Mutex()
-    private val downloads = ConcurrentHashMap<Pair<Int, Int>, Channel<ByteArray>>()
+    private val downloads = ConcurrentHashMap<Pair<Int, Int>, Channel<Chunk>>()
 
     @Volatile
     var sink: FrameSink? = null
@@ -115,6 +115,10 @@ internal object ArLink : ArLinkApi.Listener {
 
     fun logout(handle: Int) {
         AppLog.i(TAG, "logOut $handle -> ${api?.logOut(handle)}")
+        // Nothing more will come: fail what still waits instead of timing out.
+        val gone = IOException("camera disconnected")
+        downloads.values.forEach { it.close(gone) }
+        thumbs.values.forEach { it.completeExceptionally(gone) }
     }
 
     /** Send [json] and return the camera's JSON reply. */
@@ -155,26 +159,44 @@ internal object ArLink : ArLinkApi.Listener {
     }
 
     /** Download one file into [out], chunk by chunk as the camera sends it. */
-    suspend fun download(handle: Int, fileType: Int, dir: Int, num: Int, out: OutputStream) {
+    /**
+     * Download one file into [out], chunk by chunk as the camera sends it,
+     * telling [progress] the percentage done.
+     */
+    suspend fun download(handle: Int, fileType: Int, dir: Int, num: Int, out: OutputStream, progress: (Int) -> Unit) {
         val key = dir to num
-        val chunks = Channel<ByteArray>(Channel.UNLIMITED)
+        val chunks = Channel<Chunk>(Channel.UNLIMITED)
         downloads[key] = chunks
+        val start = System.nanoTime()
         try {
             command(handle, filesCommand(1285, "downloadReqs", fileType, dir, num))
             var bytes = 0L
+            var logged = -1
             // Each chunk must arrive within the command timeout.
             while (true) {
                 val next = withTimeoutOrNull(COMMAND_TIMEOUT_MS) { chunks.receiveCatching() }
-                    ?: throw IOException("download of $dir/$num stalled")
-                val chunk = next.getOrNull() ?: break
-                out.write(chunk)
-                bytes += chunk.size
+                    ?: throw IOException("download of $dir/$num stalled after ${bytes}B")
+                if (next.isClosed) {
+                    next.exceptionOrNull()?.let { throw IOException(it.message, it) }
+                    break
+                }
+                val c = next.getOrThrow()
+                out.write(c.data)
+                bytes += c.data.size
+                val pct = if (c.total > 0) (c.index + 1) * 100 / c.total else 100
+                progress(pct)
+                if (pct / 10 != logged) {
+                    logged = pct / 10
+                    AppLog.i(TAG, "download $dir/$num chunk ${c.index + 1}/${c.total}, ${bytes}B, $pct%")
+                }
             }
-            AppLog.i(TAG, "downloaded $dir/$num: ${bytes}B")
+            AppLog.i(TAG, "downloaded $dir/$num: ${bytes}B in ${(System.nanoTime() - start) / 1_000_000}ms")
         } finally {
             downloads.remove(key)
         }
     }
+
+    private class Chunk(val data: ByteArray, val index: Int, val total: Int)
 
     private fun filesCommand(cmd: Int, list: String, fileType: Int, dir: Int, num: Int) = JSONObject()
         .put("cmdId", cmd)
@@ -228,8 +250,9 @@ internal object ArLink : ArLinkApi.Listener {
         handle: Int, devId: String?, dirNum: Int, mediaNum: Int, mediaId: Int, len: Int, data: ByteArray?,
         total: Int, index: Int,
     ) {
-        val ch = downloads[dirNum to mediaNum] ?: return
-        if (data != null && len in 1..data.size) ch.trySend(data.copyOf(len))
+        val ch = downloads[dirNum to mediaNum]
+            ?: return AppLog.w(TAG, "download data for $dirNum/$mediaNum nobody asked for")
+        if (data != null && len in 1..data.size) ch.trySend(Chunk(data.copyOf(len), index, total))
         // A single packet when total is 0, else the last index closes it.
         if (total <= 0 || index >= total - 1) ch.close()
     }

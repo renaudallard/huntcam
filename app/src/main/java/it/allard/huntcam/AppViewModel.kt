@@ -95,6 +95,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
+    private val _saving = MutableStateFlow<Saving?>(null)
+    val saving: StateFlow<Saving?> = _saving.asStateFlow()
+
     /** Whether TrailCam Go's library is available for TrailCam cameras. */
     private val _arlink = MutableStateFlow(false)
     val arlink: StateFlow<Boolean> = _arlink.asStateFlow()
@@ -249,19 +252,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return t
     }
 
+    /** One save at a time, with its progress shown on the file list. */
     fun download(file: MediaFile) {
         val cam = _camera.value ?: return
+        if (_saving.value != null) return
+        _saving.value = Saving(file.name, 0)
         viewModelScope.launch {
             try {
-                save(cam, file)
+                save(cam, file) { pct -> _saving.value = Saving(file.name, pct) }
                 AppLog.i(TAG, "saved ${file.name}")
                 _message.value = getApplication<Application>().getString(R.string.saved, file.name)
             } catch (e: IOException) {
                 AppLog.w(TAG, "save ${file.name}", e)
-                fail(R.string.err_download)
+                _message.value = getApplication<Application>().getString(R.string.err_download, file.name, e.message)
+            } finally {
+                _saving.value = null
             }
         }
     }
+
+    /** A save in progress: file name and percentage, -1 when unknown. */
+    data class Saving(val name: String, val percent: Int)
 
     fun delete(file: MediaFile) = command {
         val ok = it.delete(file)
@@ -298,7 +309,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _message.value = getApplication<Application>().getString(res)
     }
 
-    private suspend fun save(cam: Camera, file: MediaFile) = withContext(Dispatchers.IO) {
+    private suspend fun save(cam: Camera, file: MediaFile, progress: (Int) -> Unit) = withContext(Dispatchers.IO) {
         val photo = file.kind == MediaKind.PHOTO
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)
@@ -318,7 +329,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val uri = resolver.insert(collection, values) ?: throw IOException("cannot create ${file.name}")
         try {
             val out = resolver.openOutputStream(uri) ?: throw IOException("cannot open ${file.name}")
-            out.use { cam.download(file, it) }
+            out.use { cam.download(file, it, progress) }
             values.clear()
             values.put(MediaStore.MediaColumns.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
