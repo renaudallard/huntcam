@@ -116,4 +116,20 @@ class TrailCamTest {
         assertFalse(jsonFlag(o, "f"))
         assertFalse(jsonFlag(o, "missing"))
     }
+
+    @Test
+    fun pagingLikeTrailCamGo() {
+        fun j(s: String) = org.json.JSONObject(s)
+        // WT09: neither field, so a full page asks for the next one.
+        assertTrue(morePages(j("{}"), 0, 30, 30))
+        assertFalse(morePages(j("{}"), 3, 30, 12))
+        assertFalse(morePages(j("""{"hasMore":1}"""), 0, 30, 0))
+        // hasMore wins over everything else.
+        assertTrue(morePages(j("""{"hasMore":1,"totalCount":5}"""), 0, 30, 5))
+        assertFalse(morePages(j("""{"hasMore":false}"""), 0, 30, 30))
+        // Then totalCount.
+        assertTrue(morePages(j("""{"totalCount":61}"""), 1, 30, 30))
+        assertFalse(morePages(j("""{"totalCount":60}"""), 1, 30, 30))
+        assertFalse(morePages(j("""{"hasMore":null,"totalCount":null}"""), 0, 30, 29))
+    }
 }

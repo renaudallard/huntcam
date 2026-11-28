@@ -185,24 +185,25 @@ class TrailCamCamera(
     }
 
     override suspend fun listMedia(): List<MediaFile> {
-        val files = ArrayList<MediaFile>()
+        val files = LinkedHashMap<String, MediaFile>()
         var page = 0
         while (true) {
             val r = cmd(CMD_LIST, JSONObject().put("itemCntPerPage", PAGE_SIZE).put("pageNo", page))
             val ret = r.optInt("getMediaListRet", 0)
             if (ret != 0) throw IOException("media list refused ($ret)")
             val list = r.optJSONArray("mediaFiles") ?: break
-            for (i in 0 until list.length()) mediaFile(list.getJSONObject(i))?.let(files::add)
-            val more = jsonFlag(r, "hasMore")
+            val before = files.size
+            for (i in 0 until list.length()) mediaFile(list.getJSONObject(i))?.let { files[it.id] = it }
             AppLog.i(
                 TAG,
                 "page $page: ${list.length()} files, hasMore ${r.opt("hasMore")}, total ${r.opt("totalCount")}",
             )
-            if (!more || list.length() == 0) break
+            // A page with nothing new would otherwise loop forever.
+            if (!morePages(r, page, PAGE_SIZE, list.length()) || files.size == before) break
             page++
         }
         AppLog.i(TAG, "${files.size} files")
-        return files.sortedByDescending { it.time?.toEpochSecond(ZoneOffset.UTC) ?: Long.MIN_VALUE }
+        return files.values.sortedByDescending { it.time?.toEpochSecond(ZoneOffset.UTC) ?: Long.MIN_VALUE }
     }
 
     override suspend fun thumbnail(file: MediaFile): ByteArray? {

@@ -145,3 +145,16 @@ internal fun jsonFlag(o: JSONObject, key: String): Boolean = when (val v = o.opt
     is Number -> v.toLong() == 1L
     else -> false
 }
+
+/**
+ * Whether to ask for the page after [page], TrailCam Go's rule: none after
+ * an empty page, else what hasMore says, else what totalCount implies,
+ * else more when the page came back full. A WT09 sends neither field.
+ */
+internal fun morePages(reply: JSONObject, page: Int, pageSize: Int, received: Int): Boolean = when {
+    received == 0 -> false
+    reply.has("hasMore") && !reply.isNull("hasMore") -> jsonFlag(reply, "hasMore")
+    reply.has("totalCount") && !reply.isNull("totalCount") ->
+        (page + 1).toLong() * pageSize < reply.optLong("totalCount")
+    else -> received >= pageSize
+}
