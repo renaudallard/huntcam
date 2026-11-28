@@ -77,6 +77,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val thumbs = HashMap<String, ImageBitmap>()
     private val shotTimes = HashMap<String, LocalDateTime>()
 
+    /* One camera command at a time, see exclusive. */
+    private val control = Mutex()
+    private var queued = 0
+
     /* One transfer at a time: a TrailCam plays a video back to send it. */
     private val transfer = Mutex()
     private var previewJob: Job? = null
@@ -350,15 +354,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /* A mode change with the live view paused, as the camera's app does. */
-    private suspend fun switchMode(cam: Camera, mode: CaptureMode): Boolean {
+    private suspend fun switchMode(cam: Camera, mode: CaptureMode): Boolean = exclusive {
+        val ok = cam.setMode(mode)
+        AppLog.i(TAG, "mode $mode: ${if (ok) "ok" else "refused"}")
+        if (ok) _mode.value = mode
+        ok
+    }
+
+    /*
+     * Run [block] once the commands before it are done, with the live view
+     * paused until the last one queued ends: a live view started between
+     * two of them found the camera still changing mode and stayed black.
+     * Called on the main thread only, which guards [queued].
+     */
+    private suspend fun <T> exclusive(block: suspend () -> T): T {
+        queued++
         _busy.value = true
         try {
-            val ok = cam.setMode(mode)
-            AppLog.i(TAG, "mode $mode: ${if (ok) "ok" else "refused"}")
-            if (ok) _mode.value = mode
-            return ok
+            return control.withLock { block() }
         } finally {
-            _busy.value = false
+            _busy.value = --queued > 0
         }
     }
 
@@ -528,14 +543,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val cam = _camera.value ?: return
         if (_busy.value) return
         viewModelScope.launch {
-            _busy.value = true
             try {
-                block(cam)
+                exclusive { block(cam) }
             } catch (e: IOException) {
                 AppLog.w(TAG, "command failed", e)
                 fail(R.string.err_camera)
-            } finally {
-                _busy.value = false
             }
         }
     }
