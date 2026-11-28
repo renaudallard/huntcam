@@ -20,7 +20,10 @@ Early. The protocol code follows what the vendor apps do (see `docs/`).
    camera starts its access point, and Android shows its dialog to join
    it. The whole app is then bound to that network.
 3. The camera clock is set from the phone, then live view starts.
-4. Disconnect turns the camera's Wi-Fi off.
+4. The camera screen has three tabs, as in TrailCam Go: Live view
+   (record, snap, full screen), Gallery (files on the camera) and
+   Status (model, firmware, battery, storage, temperature).
+5. Leaving the camera screen turns the camera's Wi-Fi off.
 
 Saved files go to `Pictures/HuntCam` and `Movies/HuntCam`.
 

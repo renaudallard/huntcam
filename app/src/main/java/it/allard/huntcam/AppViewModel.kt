@@ -91,6 +91,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _recording = MutableStateFlow(false)
     val recording: StateFlow<Boolean> = _recording.asStateFlow()
 
+    /** When the running recording started, ms since the epoch. */
+    private val _recordingSince = MutableStateFlow<Long?>(null)
+    val recordingSince: StateFlow<Long?> = _recordingSince.asStateFlow()
+
     /** True while a command runs that needs the live view stopped. */
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
@@ -218,6 +222,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         target = found
         _camera.value = cam
         _recording.value = false
+        _recordingSince.value = null
         _media.value = null
         _status.value = null
         thumbs.clear()
@@ -297,36 +302,72 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun setMode(mode: CaptureMode) = command {
-        val ok = it.setMode(mode)
-        AppLog.i(TAG, "mode $mode: ${if (ok) "ok" else "refused"}")
-        if (ok) _mode.value = mode else fail(R.string.err_mode)
+    /** Take a photo, switching the camera to photo mode first when it needs it. */
+    fun snap() {
+        val cam = _camera.value ?: return
+        if (_busy.value) return
+        viewModelScope.launch {
+            val ok = try {
+                (_mode.value == CaptureMode.PHOTO || switchMode(cam, CaptureMode.PHOTO)) && cam.takePhoto()
+            } catch (e: IOException) {
+                AppLog.w(TAG, "photo", e)
+                false
+            }
+            AppLog.i(TAG, "photo: ${if (ok) "ok" else "failed"}")
+            if (!ok) fail(R.string.err_photo)
+        }
     }
 
-    fun shutter() {
-        if (_mode.value == CaptureMode.PHOTO) {
-            val cam = _camera.value ?: return
-            viewModelScope.launch {
-                val ok = try {
-                    cam.takePhoto()
-                } catch (e: IOException) {
-                    AppLog.w(TAG, "photo", e)
-                    false
-                }
-                AppLog.i(TAG, "photo: ${if (ok) "ok" else "failed"}")
-                if (!ok) fail(R.string.err_photo)
+    /** Start or stop recording, switching to video mode first when needed. */
+    fun toggleRecord() {
+        val on = !_recording.value
+        command {
+            if (on && _mode.value != CaptureMode.VIDEO && !it.setMode(CaptureMode.VIDEO)) {
+                return@command fail(R.string.err_mode)
             }
-        } else {
-            val on = !_recording.value
-            command {
-                val ok = it.setRecording(on)
-                AppLog.i(TAG, "record $on: ${if (ok) "ok" else "refused"}")
-                if (ok) _recording.value = on else fail(R.string.err_record)
+            if (on) _mode.value = CaptureMode.VIDEO
+            val ok = it.setRecording(on)
+            AppLog.i(TAG, "record $on: ${if (ok) "ok" else "refused"}")
+            if (ok) {
+                _recording.value = on
+                _recordingSince.value = if (on) System.currentTimeMillis() else null
+            } else {
+                fail(R.string.err_record)
             }
         }
     }
 
-    fun loadMedia() = command {
+    /* A mode change with the live view paused, as the camera's app does. */
+    private suspend fun switchMode(cam: Camera, mode: CaptureMode): Boolean {
+        _busy.value = true
+        try {
+            val ok = cam.setMode(mode)
+            AppLog.i(TAG, "mode $mode: ${if (ok) "ok" else "refused"}")
+            if (ok) _mode.value = mode
+            return ok
+        } finally {
+            _busy.value = false
+        }
+    }
+
+    /** List the files once; [refresh] lists them again. */
+    fun openGallery(refresh: Boolean = false) {
+        if (_media.value == null || refresh) loadMedia()
+    }
+
+    /** Leaving the gallery: put the camera back in capture mode. */
+    fun closeGallery() {
+        val cam = _camera.value ?: return
+        viewModelScope.launch {
+            try {
+                switchMode(cam, _mode.value)
+            } catch (e: IOException) {
+                AppLog.w(TAG, "back to capture mode", e)
+            }
+        }
+    }
+
+    private fun loadMedia() = command {
         try {
             _media.value = it.listMedia()
         } catch (e: IOException) {
@@ -338,12 +379,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             throw e
         }
-    }
-
-    /** Back from the file list: put the camera in capture mode again. */
-    fun closeMedia() {
-        _media.value = null
-        setMode(_mode.value)
     }
 
     suspend fun thumbnail(file: MediaFile): ImageBitmap? {

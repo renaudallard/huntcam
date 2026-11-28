@@ -1,0 +1,240 @@
+/*
+ * Copyright (c) 2026, Renaud Allard <renaud@allard.it>
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice,
+ *    this list of conditions and the following disclaimer.
+ *
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+ * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+ * THE POSSIBILITY OF SUCH DAMAGES.
+ */
+
+package it.allard.huntcam.ui
+
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import it.allard.huntcam.AppViewModel
+import it.allard.huntcam.R
+import it.allard.huntcam.camera.Camera
+import kotlinx.coroutines.delay
+
+/** Live view with TrailCam Go's round actions and a status card under it. */
+@Composable
+fun LiveTab(vm: AppViewModel, cam: Camera, onFullScreen: () -> Unit) {
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    val recording by vm.recording.collectAsStateWithLifecycle()
+    val status by vm.status.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Player(vm, cam, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 20.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            Action(
+                R.drawable.ic_record,
+                stringResource(if (recording) R.string.stop else R.string.record),
+                enabled = !busy,
+                active = recording,
+                onClick = vm::toggleRecord,
+            )
+            Action(R.drawable.ic_snap, stringResource(R.string.snap), enabled = !busy && !recording, onClick = vm::snap)
+            Action(R.drawable.ic_fullscreen, stringResource(R.string.full_screen), onClick = onFullScreen)
+        }
+        Card(
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            modifier = Modifier.padding(horizontal = 12.dp).fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text(stringResource(R.string.tab_status), fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                Fact(stringResource(R.string.status_battery), batteryText(status))
+                Fact(stringResource(R.string.status_storage), storageText(status))
+                Fact(stringResource(R.string.status_temperature), temperatureText(status))
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+/** The video, its REC badge, or a spinner while a command holds the stream. */
+@Composable
+private fun Player(vm: AppViewModel, cam: Camera, modifier: Modifier) {
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    val mode by vm.mode.collectAsStateWithLifecycle()
+    val since by vm.recordingSince.collectAsStateWithLifecycle()
+    Box(modifier.background(Player), contentAlignment = Alignment.Center) {
+        if (busy) {
+            CircularProgressIndicator(color = Color.White)
+        } else {
+            val url = cam.liveUrl(mode)
+            if (url != null) LiveVideo(url, Modifier.fillMaxSize()) else FrameVideo(cam, Modifier.fillMaxSize())
+        }
+        since?.let { RecBadge(it, Modifier.align(Alignment.TopStart).padding(12.dp)) }
+    }
+}
+
+@Composable
+private fun RecBadge(since: Long, modifier: Modifier) {
+    val seconds by produceState(0L, since) {
+        while (true) {
+            value = (System.currentTimeMillis() - since) / 1000
+            delay(1000)
+        }
+    }
+    Row(
+        modifier.clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.55f))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(Rec))
+        Spacer(Modifier.width(6.dp))
+        Text(
+            "REC %02d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60),
+            color = Color.White,
+            style = MaterialTheme.typography.labelMedium,
+        )
+    }
+}
+
+/** A round button with its label under it, both one tap target. */
+@Composable
+private fun Action(icon: Int, label: String, enabled: Boolean = true, active: Boolean = false, onClick: () -> Unit) {
+    Column(
+        Modifier.clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.size(60.dp).clip(CircleShape)
+                .background(if (active) Rec else MaterialTheme.colorScheme.surface),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(icon),
+                contentDescription = null,
+                tint = when {
+                    active -> Color.White
+                    enabled -> MaterialTheme.colorScheme.primary
+                    else -> Hint
+                },
+                modifier = Modifier.size(28.dp),
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun Fact(label: String, value: String?) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Text(value ?: stringResource(R.string.unknown))
+    }
+}
+
+/** Landscape, without system bars, the actions over the right edge. */
+@Composable
+fun FullScreenLive(vm: AppViewModel, cam: Camera, onExit: () -> Unit) {
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    val recording by vm.recording.collectAsStateWithLifecycle()
+    val activity = LocalContext.current.activity()
+    val view = LocalView.current
+    DisposableEffect(activity) {
+        val window = activity?.window
+        val bars = window?.let { WindowCompat.getInsetsController(it, view) }
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        bars?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        bars?.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose {
+            bars?.show(WindowInsetsCompat.Type.systemBars())
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        Player(vm, cam, Modifier.fillMaxSize())
+        Column(
+            Modifier.align(Alignment.CenterEnd).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Action(
+                R.drawable.ic_record,
+                stringResource(if (recording) R.string.stop else R.string.record),
+                enabled = !busy,
+                active = recording,
+                onClick = vm::toggleRecord,
+            )
+            Action(R.drawable.ic_snap, stringResource(R.string.snap), enabled = !busy && !recording, onClick = vm::snap)
+            Action(R.drawable.ic_fullscreen_exit, stringResource(R.string.exit_full_screen), onClick = onExit)
+        }
+    }
+}
+
+private tailrec fun Context.activity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.activity()
+    else -> null
+}

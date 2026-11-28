@@ -44,14 +44,23 @@
     <string name="code_title">Camera access code</string>
     <string name="code_label">4 digits</string>
 
-    <!-- Live -->
+    <!-- Camera -->
     <string name="disconnect">Disconnect</string>
-    <string name="mode_photo">Photo</string>
-    <string name="mode_video">Video</string>
-    <string name="take_photo">Take photo</string>
-    <string name="start_recording">Start recording</string>
-    <string name="stop_recording">Stop recording</string>
-    <string name="files">Files on the camera</string>
+    <string name="tab_live">Live view</string>
+    <string name="tab_gallery">Gallery</string>
+    <string name="tab_status">Status</string>
+    <string name="record">Record</string>
+    <string name="stop">Stop</string>
+    <string name="snap">Snap</string>
+    <string name="full_screen">Full screen</string>
+    <string name="exit_full_screen">Exit</string>
+    <string name="status_model">Model</string>
+    <string name="status_firmware">Firmware</string>
+    <string name="status_battery">Battery</string>
+    <string name="status_storage">Storage</string>
+    <string name="status_temperature">Temperature</string>
+    <string name="unknown">Unknown</string>
+    <string name="refresh">Refresh</string>
 
     <!-- Files -->
     <plurals name="files_count">

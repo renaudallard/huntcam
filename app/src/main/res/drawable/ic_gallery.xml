@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gallery: a grid of four pictures. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M3,3H10.5V10.5H3ZM13.5,3H21V10.5H13.5ZM3,13.5H10.5V21H3ZM13.5,13.5H21V21H13.5Z" />
+</vector>
