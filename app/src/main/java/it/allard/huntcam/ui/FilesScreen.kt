@@ -66,6 +66,8 @@ import it.allard.huntcam.AppViewModel
 import it.allard.huntcam.R
 import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,14 +93,7 @@ fun FilesScreen(vm: AppViewModel) {
                 ListItem(
                     leadingContent = { Thumbnail(vm, f) },
                     headlineContent = { Text(f.name) },
-                    supportingContent = {
-                        Text(
-                            stringResource(
-                                if (f.kind == MediaKind.PHOTO) R.string.kind_photo else R.string.kind_video,
-                            ) + "  " + f.time + "  " + f.size,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    },
+                    supportingContent = { Details(vm, f) },
                     trailingContent = {
                         Row {
                             TextButton(onClick = { vm.download(f) }) { Text(stringResource(R.string.save)) }
@@ -128,6 +123,18 @@ fun FilesScreen(vm: AppViewModel) {
         )
     }
 }
+
+@Composable
+private fun Details(vm: AppViewModel, file: MediaFile) {
+    val time by produceState(file.time, file.id) { value = vm.captureTime(file) }
+    val kind = stringResource(if (file.kind == MediaKind.PHOTO) R.string.kind_photo else R.string.kind_video)
+    Text(
+        listOfNotNull(kind, time?.format(TIME), file.size).joinToString("  "),
+        style = MaterialTheme.typography.bodySmall,
+    )
+}
+
+private val TIME: DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
 
 @Composable
 private fun Thumbnail(vm: AppViewModel, file: MediaFile) {

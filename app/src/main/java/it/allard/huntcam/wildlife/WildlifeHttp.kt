@@ -31,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -50,25 +51,41 @@ internal class WildlifeHttp(@Volatile var host: String) {
     suspend fun ok(cmd: String, par: String? = null, str: String? = null): Boolean =
         statusOf(command(cmd, par, str), cmd) == 0
 
-    suspend fun fetch(path: String): ByteArray {
+    /** The whole file, or only its first [limit] bytes when [limit] is positive. */
+    suspend fun fetch(path: String, limit: Int = 0): ByteArray {
         val buf = ByteArrayOutputStream()
-        stream(path, buf)
+        stream(path, buf, limit)
         return buf.toByteArray()
     }
 
-    suspend fun stream(path: String, out: OutputStream): Unit = withContext(Dispatchers.IO) {
+    suspend fun stream(path: String, out: OutputStream, limit: Int = 0): Unit = withContext(Dispatchers.IO) {
         // Paths are sent as the camera's app sends them, backslashes included.
         val c = URL("http://$host$path").openConnection() as HttpURLConnection
         try {
             c.connectTimeout = TIMEOUT_MS
             c.readTimeout = TIMEOUT_MS
             c.setRequestProperty("Accept", "*/*")
-            if (c.responseCode != HttpURLConnection.HTTP_OK) {
-                throw IOException("HTTP ${c.responseCode} for $path")
+            // Only plain start ranges: the camera announces byte ranges, but
+            // other forms were never seen working on it.
+            if (limit > 0) c.setRequestProperty("Range", "bytes=0-${limit - 1}")
+            val code = c.responseCode
+            if (code != HttpURLConnection.HTTP_OK && !(limit > 0 && code == HttpURLConnection.HTTP_PARTIAL)) {
+                throw IOException("HTTP $code for $path")
             }
-            c.inputStream.use { it.copyTo(out) }
+            c.inputStream.use { if (limit > 0) copyAtMost(it, out, limit) else it.copyTo(out) }
         } finally {
             c.disconnect()
+        }
+    }
+
+    private fun copyAtMost(input: InputStream, out: OutputStream, limit: Int) {
+        val buf = ByteArray(8192)
+        var left = limit
+        while (left > 0) {
+            val n = input.read(buf, 0, minOf(buf.size, left))
+            if (n < 0) break
+            out.write(buf, 0, n)
+            left -= n
         }
     }
 

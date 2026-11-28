@@ -29,6 +29,10 @@ package it.allard.huntcam.wildlife
 
 import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
+import java.time.Duration
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 import java.util.UUID
 
 /*
@@ -262,8 +266,28 @@ internal fun parseListing(html: String): List<MediaFile> =
             "mp4" -> MediaKind.VIDEO
             else -> return@mapNotNull null
         }
-        MediaFile(href, name, kind, size.trim(), time.trim())
+        MediaFile(href, name, kind, size.trim(), listingTime(time.trim()))
     }.toList()
+
+private val LISTING_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss")
+
+internal fun listingTime(s: String): LocalDateTime? = try {
+    LocalDateTime.parse(s, LISTING_TIME)
+} catch (_: DateTimeParseException) {
+    null
+}
+
+/*
+ * The listing does not use the camera's clock as set: an unconfigured
+ * WT03S lists files 8 hours early, apparently on UTC+8, while its photos
+ * carry the right time in EXIF. The gap between the two for one photo,
+ * rounded to a quarter of an hour since time zones are, fixes the others.
+ */
+internal fun listingShift(listed: LocalDateTime, shot: LocalDateTime): Duration {
+    val quarter = 15 * 60L
+    val s = Duration.between(listed, shot).seconds
+    return Duration.ofSeconds(Math.floorDiv(s + quarter / 2, quarter) * quarter)
+}
 
 /** The camera's own path form, used by the delete command. */
 internal fun cameraPath(href: String): String = "A:" + href.replace('/', '\\')

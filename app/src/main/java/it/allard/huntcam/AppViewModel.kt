@@ -53,12 +53,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
+import java.time.LocalDateTime
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val scanner = CameraScanner(app)
     private var scanJob: Job? = null
     private var connectJob: Job? = null
     private val thumbs = HashMap<String, ImageBitmap>()
+    private val shotTimes = HashMap<String, LocalDateTime>()
 
     private val _found = MutableStateFlow<List<FoundCamera>>(emptyList())
     val found: StateFlow<List<FoundCamera>> = _found.asStateFlow()
@@ -118,6 +120,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _recording.value = false
         _media.value = null
         thumbs.clear()
+        shotTimes.clear()
         connectJob = viewModelScope.launch {
             cam.connect()
             (cam.state.value as? CameraState.Connected)?.let {
@@ -190,6 +193,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val img = withContext(Dispatchers.Default) { decodeSmall(bytes) } ?: return null
         thumbs[file.id] = img
         return img
+    }
+
+    /** The time read from the file itself, else the one from the listing. */
+    suspend fun captureTime(file: MediaFile): LocalDateTime? {
+        shotTimes[file.id]?.let { return it }
+        val t = _camera.value?.captureTime(file) ?: return file.time
+        shotTimes[file.id] = t
+        return t
     }
 
     fun download(file: MediaFile) {

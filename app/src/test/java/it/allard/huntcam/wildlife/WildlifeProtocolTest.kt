@@ -35,6 +35,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Duration
+import java.time.LocalDateTime
 
 class WildlifeProtocolTest {
 
@@ -42,6 +44,8 @@ class WildlifeProtocolTest {
         text.toByteArray(Charsets.ISO_8859_1) + tail.map { it.toByte() }.toByteArray()
 
     private fun push(text: String) = Push(text, null)
+
+    private fun at(h: Int, m: Int, s: Int) = LocalDateTime.of(2026, 11, 28, h, m, s)
 
     @Test
     fun namesAndPrefixes() {
@@ -217,8 +221,8 @@ class WildlifeProtocolTest {
         val files = parseListing(folder)
         assertEquals(
             listOf(
-                MediaFile("/DCIM/100HUNTI/IMAG0002.MP4", "IMAG0002.MP4", MediaKind.VIDEO, "20.62 MB", "2026/11/28 06:59:02"),
-                MediaFile("/DCIM/100HUNTI/IMAG0001.JPG", "IMAG0001.JPG", MediaKind.PHOTO, "396.77 KB", "2026/11/28 06:58:40"),
+                MediaFile("/DCIM/100HUNTI/IMAG0002.MP4", "IMAG0002.MP4", MediaKind.VIDEO, "20.62 MB", at(6, 59, 2)),
+                MediaFile("/DCIM/100HUNTI/IMAG0001.JPG", "IMAG0001.JPG", MediaKind.PHOTO, "396.77 KB", at(6, 58, 40)),
             ),
             files,
         )
@@ -226,10 +230,28 @@ class WildlifeProtocolTest {
         assertEquals("/DCIM/100HUNTI/IMAG0001.JPG?custom=1&cmd=4001", thumbnailPath(files[1]))
         assertEquals("/DCIM/100HUNTI/IMAG0002.MP4?custom=1&cmd=4001", thumbnailPath(files[0]))
         // Photos named *A.JPG are already small and shown as is.
-        val small = MediaFile("/DCIM/PHOTO/IMAG0003A.JPG", "IMAG0003A.JPG", MediaKind.PHOTO, "", "")
+        val small = MediaFile("/DCIM/PHOTO/IMAG0003A.JPG", "IMAG0003A.JPG", MediaKind.PHOTO, "", null)
         assertEquals("/DCIM/PHOTO/IMAG0003A.JPG", thumbnailPath(small))
         // Other files are left out, like the camera's app does.
         val other = "<tr><td><a href=\"/DCIM/X/A.TXT\"><b>A.TXT</b></a><td align=right> 1<td align=right>t"
         assertEquals(emptyList<MediaFile>(), parseListing(other))
+    }
+
+    @Test
+    fun listingTimes() {
+        assertEquals(at(9, 47, 35), listingTime("2026/11/28 09:47:35"))
+        assertNull(listingTime("2026-11-28 09:47:35"))
+        assertNull(listingTime("2026/13/28 09:47:35"))
+        assertNull(listingTime(""))
+    }
+
+    @Test
+    fun shiftRoundsToQuarterHours() {
+        // WT03S: IMAG0003.JPG listed at 09:47:35, EXIF 17:47:35.
+        assertEquals(Duration.ofHours(8), listingShift(at(9, 47, 35), at(17, 47, 35)))
+        assertEquals(Duration.ofHours(8), listingShift(at(9, 47, 37), at(17, 47, 35)))
+        assertEquals(Duration.ofMinutes(-330), listingShift(at(17, 30, 0), at(12, 0, 2)))
+        assertEquals(Duration.ZERO, listingShift(at(12, 0, 0), at(12, 7, 29)))
+        assertEquals(Duration.ofMinutes(15), listingShift(at(12, 0, 0), at(12, 7, 30)))
     }
 }

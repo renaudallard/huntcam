@@ -29,6 +29,7 @@ package it.allard.huntcam.camera
 
 import kotlinx.coroutines.flow.StateFlow
 import java.io.OutputStream
+import java.time.LocalDateTime
 
 /** One camera brand behind a common surface the UI talks to. */
 interface Camera {
@@ -57,6 +58,10 @@ interface Camera {
     /** May leave capture mode, call [setMode] afterwards, also when it fails. */
     suspend fun listMedia(): List<MediaFile>
     suspend fun thumbnail(file: MediaFile): ByteArray?
+
+    /** When [file] was shot, read from the file itself, or null when it does not say. */
+    suspend fun captureTime(file: MediaFile): LocalDateTime?
+
     suspend fun download(file: MediaFile, out: OutputStream)
     suspend fun delete(file: MediaFile): Boolean
 }
@@ -74,7 +79,7 @@ data class MediaFile(
     val name: String,
     val kind: MediaKind,
     val size: String,
-    val time: String,
+    val time: LocalDateTime?,
 )
 
 data class CameraInfo(

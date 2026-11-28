@@ -90,5 +90,15 @@ everything in `/DCIM/100HUNTI/`; `/DCIM/PHOTO/` answers 404 there.
 A photo whose name contains `A.JPG` is shown as is, any other file gets
 its thumbnail from `<file>?custom=1&cmd=4001`.
 
+File times: the listing is not on the camera's clock as set. An
+unconfigured WT03S lists files 8 hours early (apparently UTC+8) while its
+OSD and the EXIF of its photos have the right local time. Its MP4s carry
+no time at all: creation times in `mvhd`, `tkhd` and `mdhd` are zero, the
+`gps ` box is empty, and `moov` sits at the start of the file. HuntCam
+reads EXIF from the first 64 KB of the newest photo, rounds the gap to
+its listing time to 15 minutes and shifts every listing time by it; each
+photo then shows its own EXIF time. The server (`hfs/1.00.000`) answers
+`Range: bytes=0-N` with 206 and sends no `Date` or `Last-Modified`.
+
 TCP port 3333 pushes XML status updates (3020 recording state, 9019
 battery, 9020 solar charging, 2020, 1013). Not used here yet.

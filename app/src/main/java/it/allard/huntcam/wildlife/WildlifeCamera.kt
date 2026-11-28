@@ -36,7 +36,10 @@ import it.allard.huntcam.camera.CameraState
 import it.allard.huntcam.camera.CameraState.Step
 import it.allard.huntcam.camera.CameraWifi
 import it.allard.huntcam.camera.CaptureMode
+import it.allard.huntcam.camera.EXIF_HEAD_BYTES
 import it.allard.huntcam.camera.MediaFile
+import it.allard.huntcam.camera.MediaKind
+import it.allard.huntcam.camera.exifTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -51,7 +54,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import java.io.IOException
 import java.io.OutputStream
+import java.time.Duration
 import java.time.LocalDateTime
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 /**
@@ -270,10 +275,16 @@ class WildlifeCamera(
     override suspend fun listMedia(): List<MediaFile> {
         // The camera's app switches to playback mode before listing.
         http.ok("3001", par = "$MODE_PLAYBACK")
-        return mediaFolders(page("/DCIM/"), chip)
-            .flatMap { parseListing(page("/DCIM/$it/")) }
-            .sortedByDescending { it.time }
+        val files = mediaFolders(page("/DCIM/"), chip).flatMap { parseListing(page("/DCIM/$it/")) }
+        // Correct the listing times by what the newest photo's EXIF says.
+        val ref = files.filter { it.kind == MediaKind.PHOTO }.maxByOrNull { epoch(it.time) }
+        val listed = ref?.time
+        val shot = ref?.let { captureTime(it) }
+        val shift = if (listed != null && shot != null) listingShift(listed, shot) else Duration.ZERO
+        return files.map { it.copy(time = it.time?.plus(shift)) }.sortedByDescending { epoch(it.time) }
     }
+
+    private fun epoch(t: LocalDateTime?): Long = t?.toEpochSecond(ZoneOffset.UTC) ?: Long.MIN_VALUE
 
     private suspend fun page(path: String) = String(http.fetch(path), Charsets.UTF_8)
 
@@ -281,6 +292,16 @@ class WildlifeCamera(
         http.fetch(thumbnailPath(file))
     } catch (_: IOException) {
         null
+    }
+
+    /* Photos carry their time in EXIF. The camera's MP4s have none. */
+    override suspend fun captureTime(file: MediaFile): LocalDateTime? {
+        if (file.kind != MediaKind.PHOTO) return null
+        return try {
+            exifTime(http.fetch(file.id, EXIF_HEAD_BYTES))
+        } catch (_: IOException) {
+            null
+        }
     }
 
     override suspend fun download(file: MediaFile, out: OutputStream) = http.stream(file.id, out)
