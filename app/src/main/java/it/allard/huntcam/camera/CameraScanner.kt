@@ -28,6 +28,7 @@
 package it.allard.huntcam.camera
 
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanCallback
@@ -66,7 +67,15 @@ data class FoundCamera(
 class CameraScanner(context: Context) {
     private val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
 
-    fun scan(): Flow<FoundCamera> = callbackFlow {
+    /** The device behind a remembered address, to connect without scanning. */
+    fun device(address: String): BluetoothDevice? =
+        adapter?.takeIf { BluetoothAdapter.checkBluetoothAddress(address) }?.getRemoteDevice(address)
+
+    /**
+     * Cameras heard until the flow is cancelled. [lowPower] scans slowly,
+     * for watching which remembered cameras are near.
+     */
+    fun scan(lowPower: Boolean = false): Flow<FoundCamera> = callbackFlow {
         val scanner = adapter?.takeIf { it.isEnabled }?.bluetoothLeScanner
             ?: throw IOException("Bluetooth is off")
         // Every device is logged once per scan, so an unknown camera
@@ -96,9 +105,9 @@ class CameraScanner(context: Context) {
             }
         }
         val settings = ScanSettings.Builder()
-            .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+            .setScanMode(if (lowPower) ScanSettings.SCAN_MODE_LOW_POWER else ScanSettings.SCAN_MODE_LOW_LATENCY)
             .build()
-        AppLog.i(TAG, "scan start")
+        AppLog.i(TAG, "scan start${if (lowPower) ", low power" else ""}")
         scanner.startScan(null, settings, callback)
         awaitClose {
             AppLog.i(TAG, "scan stop, ${seen.size} devices heard")

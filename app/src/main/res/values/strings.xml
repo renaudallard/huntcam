@@ -2,13 +2,32 @@
 <resources>
     <string name="app_name">HuntCam</string>
 
-    <!-- Scan -->
+    <!-- Home -->
     <string name="permissions_needed">HuntCam needs Bluetooth to find and wake cameras, and nearby Wi-Fi access to join them.</string>
     <string name="grant">Grant access</string>
-    <string name="scan">Scan for cameras</string>
-    <string name="stop_scan">Stop scanning</string>
+    <string name="add_device">Add Device</string>
+    <string name="no_devices">No devices available</string>
+    <string name="no_devices_hint">Tap Add Device to look for a camera nearby</string>
+    <string name="more">More</string>
+    <string name="forget">Forget</string>
+    <string name="forget_title">Forget %1$s?</string>
+    <string name="forget_body">It leaves the list until you add it again.</string>
+    <string name="brand_wildlife">Wildlife Cam</string>
+    <string name="brand_trailcam">TrailCam Go</string>
+    <string name="last_connected">Connected %1$s</string>
+    <string name="nearby">Nearby, %1$d dBm</string>
+    <string name="not_nearby">Not nearby</string>
+    <string name="battery">Battery %1$d%%</string>
+    <string name="battery_charging">Battery %1$d%%, charging</string>
+    <string name="sd_free">%1$s free</string>
+    <string name="sd_free_of">%1$s free of %2$s</string>
+    <string name="temperature">%1$d °C</string>
+
+    <!-- Add device -->
     <string name="scanning_hint">Turn the camera on and keep it close to the phone.</string>
-    <string name="no_camera">No camera found yet.</string>
+    <string name="scan_done">Scan finished.</string>
+    <string name="scan_again">Scan again</string>
+    <string name="no_new_camera">No new camera found.</string>
     <string name="signal">Signal %1$d dBm</string>
     <string name="library_needed">TrailCam cameras need the library of the TrailCam Go app. Install TrailCam Go on this phone, or pick its APK or XAPK file.</string>
     <string name="library_pick">Pick TrailCam Go file</string>
@@ -56,6 +75,7 @@
 
     <!-- Errors -->
     <string name="err_camera">The camera did not answer</string>
+    <string name="err_bluetooth_off">Bluetooth is off</string>
     <string name="err_mode">The camera refused the mode change</string>
     <string name="err_photo">The camera did not take the photo</string>
     <string name="err_record">The camera refused to record</string>

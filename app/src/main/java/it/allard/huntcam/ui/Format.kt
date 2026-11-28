@@ -1,0 +1,72 @@
+/*
+ * Copyright (c) 2026, Renaud Allard <renaud@allard.it>
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice,
+ *    this list of conditions and the following disclaimer.
+ *
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+ * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+ * THE POSSIBILITY OF SUCH DAMAGES.
+ */
+
+package it.allard.huntcam.ui
+
+import android.text.format.Formatter
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import it.allard.huntcam.R
+import it.allard.huntcam.camera.Brand
+import it.allard.huntcam.camera.CameraStatus
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+/* Short texts for camera facts, shared by the home cards and the status tab. */
+
+@Composable
+fun brandName(b: Brand): String = stringResource(
+    when (b) {
+        Brand.WILDLIFE -> R.string.brand_wildlife
+        Brand.TRAILCAM -> R.string.brand_trailcam
+    },
+)
+
+@Composable
+fun batteryText(s: CameraStatus?): String? {
+    val pct = s?.batteryPercent ?: return null
+    return stringResource(if (s.charging == true) R.string.battery_charging else R.string.battery, pct)
+}
+
+@Composable
+fun storageText(s: CameraStatus?): String? {
+    val free = s?.sdFreeBytes ?: return null
+    val ctx = LocalContext.current
+    val f = Formatter.formatShortFileSize(ctx, free)
+    val total = s.sdTotalBytes ?: return stringResource(R.string.sd_free, f)
+    return stringResource(R.string.sd_free_of, f, Formatter.formatShortFileSize(ctx, total))
+}
+
+@Composable
+fun temperatureText(s: CameraStatus?): String? = s?.temperatureC?.let { stringResource(R.string.temperature, it) }
+
+private val WHEN: DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+
+fun whenText(epochMs: Long): String = WHEN.format(Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()))

@@ -38,8 +38,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import it.allard.huntcam.camera.Camera
+import it.allard.huntcam.camera.CameraInfo
 import it.allard.huntcam.camera.CameraScanner
 import it.allard.huntcam.camera.CameraState
+import it.allard.huntcam.camera.CameraStatus
 import it.allard.huntcam.camera.CaptureMode
 import it.allard.huntcam.camera.FoundCamera
 import it.allard.huntcam.camera.MediaFile
@@ -47,6 +49,7 @@ import it.allard.huntcam.camera.MediaKind
 import it.allard.huntcam.trailcam.ArLinkLibrary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -65,8 +68,11 @@ internal fun <T> List<T>.replaceOrAppend(item: T, same: (T) -> Boolean): List<T>
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val scanner = CameraScanner(app)
+    private val store = SavedCameras(app)
     private var scanJob: Job? = null
+    private var nearbyJob: Job? = null
     private var connectJob: Job? = null
+    private var target: FoundCamera? = null
     private val thumbs = HashMap<String, ImageBitmap>()
     private val shotTimes = HashMap<String, LocalDateTime>()
 
@@ -97,6 +103,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _saving = MutableStateFlow<Saving?>(null)
     val saving: StateFlow<Saving?> = _saving.asStateFlow()
+
+    /** Cameras connected to before, newest connection first. */
+    private val _saved = MutableStateFlow(store.load().sortedByDescending { it.lastConnected })
+    val saved: StateFlow<List<SavedCamera>> = _saved.asStateFlow()
+
+    /** Remembered cameras heard lately: address to signal strength. */
+    private val _nearby = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val nearby: StateFlow<Map<String, Int>> = _nearby.asStateFlow()
+
+    /** Bumped when a card picture changes, so the cards reload it. */
+    private val _pictures = MutableStateFlow(0)
+    val pictures: StateFlow<Int> = _pictures.asStateFlow()
+
+    private val _status = MutableStateFlow<CameraStatus?>(null)
+    val status: StateFlow<CameraStatus?> = _status.asStateFlow()
 
     /** Whether TrailCam Go's library is available for TrailCam cameras. */
     private val _arlink = MutableStateFlow(false)
@@ -154,19 +175,109 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         scanJob?.cancel()
     }
 
+    /** Watch, slowly, which remembered cameras are in range, while the home screen shows. */
+    fun watchNearby() {
+        if (nearbyJob?.isActive == true) return
+        nearbyJob = viewModelScope.launch {
+            val heard = HashMap<String, Pair<Int, Long>>()
+            launch {
+                while (true) {
+                    delay(NEARBY_TICK_MS)
+                    val old = System.currentTimeMillis() - NEARBY_FORGET_MS
+                    heard.entries.removeAll { it.value.second < old }
+                    _nearby.value = heard.mapValues { it.value.first }
+                }
+            }
+            try {
+                scanner.scan(lowPower = true).collect { cam ->
+                    heard[cam.device.address] = cam.rssi to System.currentTimeMillis()
+                    _nearby.value = heard.mapValues { it.value.first }
+                }
+            } catch (e: IOException) {
+                AppLog.w(TAG, "nearby scan: $e")
+            }
+        }
+    }
+
+    fun stopWatching() {
+        nearbyJob?.cancel()
+        _nearby.value = emptyMap()
+    }
+
+    /** Connect to a remembered camera, by its address. */
+    fun connect(saved: SavedCamera) {
+        val device = scanner.device(saved.address) ?: return fail(R.string.err_bluetooth_off)
+        connect(FoundCamera(device, saved.name, saved.brand, _nearby.value[saved.address] ?: 0))
+    }
+
     fun connect(found: FoundCamera) {
         AppLog.i(TAG, "connect ${found.brand} ${found.name} ${found.device.address} rssi ${found.rssi}")
         stopScan()
+        stopWatching()
         val cam = found.open(getApplication(), viewModelScope)
+        target = found
         _camera.value = cam
         _recording.value = false
         _media.value = null
+        _status.value = null
         thumbs.clear()
         shotTimes.clear()
         connectJob = viewModelScope.launch {
             cam.connect()
             (cam.state.value as? CameraState.Connected)?.let {
                 _mode.value = it.info.mode
+                remember(found, it.info)
+                refreshStatus()
+            }
+        }
+    }
+
+    /** Add or update the camera on the home screen after a successful connection. */
+    private fun remember(found: FoundCamera, info: CameraInfo) {
+        val old = _saved.value.firstOrNull { it.address == found.device.address }
+        val cam = SavedCamera(
+            address = found.device.address,
+            name = found.name,
+            brand = found.brand,
+            model = info.model,
+            firmware = info.firmware,
+            lastConnected = System.currentTimeMillis(),
+            status = old?.status,
+        )
+        storeSaved(listOf(cam) + _saved.value.filterNot { it.address == cam.address })
+    }
+
+    fun refreshStatus() {
+        val cam = _camera.value ?: return
+        val address = target?.device?.address ?: return
+        viewModelScope.launch {
+            val s = try {
+                cam.status()
+            } catch (e: IOException) {
+                AppLog.w(TAG, "status", e)
+                return@launch
+            }
+            AppLog.i(TAG, "status $s")
+            _status.value = s
+            storeSaved(_saved.value.map { if (it.address == address) it.copy(status = s) else it })
+        }
+    }
+
+    fun forget(cam: SavedCamera) {
+        AppLog.i(TAG, "forget ${cam.name} ${cam.address}")
+        store.picture(cam.address).delete()
+        storeSaved(_saved.value.filterNot { it.address == cam.address })
+    }
+
+    fun picture(cam: SavedCamera) = store.picture(cam.address)
+
+    private fun storeSaved(list: List<SavedCamera>) {
+        _saved.value = list
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                store.save(list)
+            } catch (e: IOException) {
+                AppLog.w(TAG, "save cameras", e)
             }
         }
     }
@@ -241,6 +352,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val bytes = cam.thumbnail(file) ?: return null
         val img = withContext(Dispatchers.Default) { decodeSmall(bytes) } ?: return null
         thumbs[file.id] = img
+        // The newest picture shows on the camera's card at home.
+        val address = target?.device?.address
+        if (address != null && file.id == _media.value?.firstOrNull()?.id) {
+            withContext(Dispatchers.IO) {
+                try {
+                    store.savePicture(address, bytes)
+                    _pictures.update { it + 1 }
+                } catch (e: IOException) {
+                    AppLog.w(TAG, "card picture", e)
+                }
+            }
+        }
         return img
     }
 
@@ -345,6 +468,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val SCAN_MS = 40_000L
+        const val NEARBY_TICK_MS = 5_000L
+        const val NEARBY_FORGET_MS = 20_000L
         const val TAG = "ui"
         const val THUMB_PX = 320
 
