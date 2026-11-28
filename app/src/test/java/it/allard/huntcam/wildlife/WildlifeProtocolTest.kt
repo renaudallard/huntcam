@@ -167,28 +167,69 @@ class WildlifeProtocolTest {
         assertEquals(listOf("MCU", "NH01", "a & b"), stringsOf(info))
     }
 
+    // Captured from a WOLFANG WT03S (project RD7010PRO_01).
+    private val dcim = """
+        <html>
+        <body>
+        <div id=folderlabel>folder</div>
+        <div id=folder>/DCIM</div>
+        <div id=body>
+        <table cellpadding=5>
+        <th>Filename
+        <th>Filesize
+        <th>Filetime
+        <tr><td><a href="/DCIM/100HUNTI"><b>100HUNTI</b></a><td align=center><i>folder</i><td align=right>2026/11/28 06:58:40
+        <tr><td colspan="4"><hr size=1 noshade align=top></td></tr></table>
+        </div>
+        </body>
+        </html>
+    """.trimIndent()
+
+    private val folder = """
+        <table cellpadding=5>
+        <th>Filename
+        <th>Filesize
+        <th>Filetime
+        <tr><td><a href="/DCIM/100HUNTI/IMAG0002.MP4"><b>IMAG0002.MP4</b></a><td align=right> 20.62 MB<td align=right>2026/11/28 06:59:02
+        <td align=right><a href="/DCIM/100HUNTI/IMAG0002.MP4?del=1">Remove</a>
+        <tr><td><a href="/DCIM/100HUNTI/IMAG0001.JPG"><b>IMAG0001.JPG</b></a><td align=right> 396.77 KB<td align=right>2026/11/28 06:58:40
+        <td align=right><a href="/DCIM/100HUNTI/IMAG0001.JPG?del=1">Remove</a>
+        <tr><td colspan="4"><hr size=1 noshade align=top></td></tr></table>
+    """.trimIndent()
+
+    private fun row(name: String) =
+        "<tr><td><a href=\"/DCIM/$name\"><b>$name</b></a><td align=center><i>folder</i><td align=right>t\n"
+
+    @Test
+    fun folders() {
+        assertEquals(listOf("100HUNTI"), mediaFolders(dcim, "565"))
+        assertEquals(listOf("100HUNTI"), mediaFolders(dcim, "999"))
+        assertEquals(emptyList<String>(), mediaFolders(dcim, "675"))
+
+        val mixed = listOf("PHOTO", "MOVIE", "100HUNTI", "101HELTC", "EVENT", "README.TXT").joinToString("") { row(it) }
+        assertEquals(listOf("PHOTO", "MOVIE"), mediaFolders(mixed, "675"))
+        assertEquals(listOf("100HUNTI", "101HELTC"), mediaFolders(mixed, "565"))
+        assertEquals(listOf("PHOTO", "MOVIE", "100HUNTI", "101HELTC", "EVENT"), mediaFolders(mixed, "999"))
+    }
+
     @Test
     fun listings() {
-        val html = "<html><table>\n" +
-            "<tr><td><a href=\"/DCIM/PHOTO/IMAG0001.JPG\"><b>IMAG0001.JPG</b></a>" +
-            "<td align=right> 1234567<td align=right>2024/08/13 12:00:01\n" +
-            "<td align=right><a href=\"/DCIM/PHOTO/IMAG0001.JPG?del=1\">Remove</a>\n" +
-            "<tr><td><a href=\"/DCIM/PHOTO/IMAG0002A.JPG\"><b>IMAG0002A.JPG</b></a>" +
-            "<td align=right> 2345\n<td align=right>2024/08/13 12:00:02" +
-            "<td align=right><a href=\"/DCIM/PHOTO/IMAG0002A.JPG?del=1\">Remove</a>\n" +
-            "<tr><td colspan=3></table></html>"
-        val files = parseListing(html, MediaKind.PHOTO)
+        val files = parseListing(folder)
         assertEquals(
             listOf(
-                MediaFile("/DCIM/PHOTO/IMAG0001.JPG", "IMAG0001.JPG", MediaKind.PHOTO, "1234567", "2024/08/13 12:00:01"),
-                MediaFile("/DCIM/PHOTO/IMAG0002A.JPG", "IMAG0002A.JPG", MediaKind.PHOTO, "2345", "2024/08/13 12:00:02"),
+                MediaFile("/DCIM/100HUNTI/IMAG0002.MP4", "IMAG0002.MP4", MediaKind.VIDEO, "20.62 MB", "2026/11/28 06:59:02"),
+                MediaFile("/DCIM/100HUNTI/IMAG0001.JPG", "IMAG0001.JPG", MediaKind.PHOTO, "396.77 KB", "2026/11/28 06:58:40"),
             ),
             files,
         )
-        assertEquals("A:\\DCIM\\PHOTO\\IMAG0001.JPG", cameraPath(files[0].id))
-        assertEquals("/DCIM/PHOTO/IMAG0001.JPG?custom=1&cmd=4001", thumbnailPath(files[0]))
-        assertEquals("/DCIM/PHOTO/IMAG0002A.JPG", thumbnailPath(files[1]))
-        val movie = MediaFile("/DCIM/MOVIE/V.MP4", "VA.JPG.MP4", MediaKind.VIDEO, "", "")
-        assertEquals("/DCIM/MOVIE/V.MP4?custom=1&cmd=4001", thumbnailPath(movie))
+        assertEquals("A:\\DCIM\\100HUNTI\\IMAG0001.JPG", cameraPath(files[1].id))
+        assertEquals("/DCIM/100HUNTI/IMAG0001.JPG?custom=1&cmd=4001", thumbnailPath(files[1]))
+        assertEquals("/DCIM/100HUNTI/IMAG0002.MP4?custom=1&cmd=4001", thumbnailPath(files[0]))
+        // Photos named *A.JPG are already small and shown as is.
+        val small = MediaFile("/DCIM/PHOTO/IMAG0003A.JPG", "IMAG0003A.JPG", MediaKind.PHOTO, "", "")
+        assertEquals("/DCIM/PHOTO/IMAG0003A.JPG", thumbnailPath(small))
+        // Other files are left out, like the camera's app does.
+        val other = "<tr><td><a href=\"/DCIM/X/A.TXT\"><b>A.TXT</b></a><td align=right> 1<td align=right>t"
+        assertEquals(emptyList<MediaFile>(), parseListing(other))
     }
 }

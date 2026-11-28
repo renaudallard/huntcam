@@ -79,10 +79,16 @@ After joining, the app sends 3012, 3005, 3006 and 3016, in that order.
 Live view: `http://<host>:8192`, unless 3012 gives other URLs. The app
 plays it with libVLC, `:network-caching=300`, hardware decoding.
 
-Files: switch to mode 2, then fetch the HTML listings `/DCIM/PHOTO/` and
-`/DCIM/MOVIE/`. Each row has the link, name, size and time. A photo whose
-name contains `A.JPG` is shown as is, any other file gets its thumbnail
-from `<file>?custom=1&cmd=4001`.
+Files: switch to mode 2 and fetch the HTML listing of `/DCIM/`, one row
+per folder. The app keeps `PHOTO` and `MOVIE` on chip 675, folders whose
+name contains `HUNTI` or `HELTC` on chip 565, and every folder otherwise.
+Each kept folder's listing has one row per file with link, name, size
+(e.g. `396.77 KB`) and time, followed by a Remove link. Photos and videos
+share a folder; only `.JPG` and `.MP4` are shown. A WOLFANG WT03S keeps
+everything in `/DCIM/100HUNTI/`; `/DCIM/PHOTO/` answers 404 there.
+
+A photo whose name contains `A.JPG` is shown as is, any other file gets
+its thumbnail from `<file>?custom=1&cmd=4001`.
 
 TCP port 3333 pushes XML status updates (3020 recording state, 9019
 battery, 9020 solar charging, 2020, 1013). Not used here yet.

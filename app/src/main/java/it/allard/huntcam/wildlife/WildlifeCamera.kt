@@ -37,7 +37,6 @@ import it.allard.huntcam.camera.CameraState.Step
 import it.allard.huntcam.camera.CameraWifi
 import it.allard.huntcam.camera.CaptureMode
 import it.allard.huntcam.camera.MediaFile
-import it.allard.huntcam.camera.MediaKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -80,6 +79,9 @@ class WildlifeCamera(
     private var codeAnswer: CompletableDeferred<String>? = null
     private var liveVideo = ""
     private var livePhoto = ""
+
+    // From the BLE version string, decides which folders hold media.
+    private var chip = "675"
 
     private class Credentials(
         val ssid: String,
@@ -131,6 +133,7 @@ class WildlifeCamera(
         try {
             ble.connect()
             val version = parseVersion(ble.readVersion())
+            chip = version.chip
             if (version.legacy) {
                 ble.write(Wildlife.CMD_WAKE)
                 return Credentials(
@@ -264,10 +267,12 @@ class WildlifeCamera(
     override suspend fun listMedia(): List<MediaFile> {
         // The camera's app switches to playback mode before listing.
         http.ok("3001", par = "$MODE_PLAYBACK")
-        val photos = parseListing(String(http.fetch("/DCIM/PHOTO/"), Charsets.UTF_8), MediaKind.PHOTO)
-        val videos = parseListing(String(http.fetch("/DCIM/MOVIE/"), Charsets.UTF_8), MediaKind.VIDEO)
-        return (photos + videos).sortedByDescending { it.time }
+        return mediaFolders(page("/DCIM/"), chip)
+            .flatMap { parseListing(page("/DCIM/$it/")) }
+            .sortedByDescending { it.time }
     }
+
+    private suspend fun page(path: String) = String(http.fetch(path), Charsets.UTF_8)
 
     override suspend fun thumbnail(file: MediaFile): ByteArray? = try {
         http.fetch(thumbnailPath(file))

@@ -231,17 +231,37 @@ private fun unescape(s: String): String = s
     .replace("&amp;", "&")
 
 /*
- * Directory listing of /DCIM/PHOTO/ and /DCIM/MOVIE/, one table row per
- * file: link and name, size, time, then a Remove link.
+ * Directory listings. /DCIM/ holds one row per folder, each folder one row
+ * per file: link and name, size, time, then a Remove link.
  */
+private val ENTRY = Regex("<tr><td><a href=\"[^\"]+\"><b>([^<]+)</b></a>")
 private val ROW = Regex(
     "<tr><td><a href=\"([^\"]+)\"><b>([^<]+)</b></a>\\s*" +
         "<td align=right>([^<]*)<td align=right>([^<]*)",
 )
 
-internal fun parseListing(html: String, kind: MediaKind): List<MediaFile> =
-    ROW.findAll(html).map {
+/**
+ * Folders of /DCIM/ that hold media, picked the way the camera's app does
+ * for each chip. Files at the top level have an extension and are skipped.
+ */
+internal fun mediaFolders(html: String, chip: String): List<String> =
+    ENTRY.findAll(html).map { it.groupValues[1] }.filter { '.' !in it }.filter {
+        when (chip) {
+            "675" -> it.equals("PHOTO", ignoreCase = true) || it.equals("MOVIE", ignoreCase = true)
+            "565" -> "HUNTI" in it || "HELTC" in it
+            else -> true
+        }
+    }.toList()
+
+/** Photos and videos of one folder. The camera's app ignores other files. */
+internal fun parseListing(html: String): List<MediaFile> =
+    ROW.findAll(html).mapNotNull {
         val (href, name, size, time) = it.destructured
+        val kind = when (name.substringAfterLast('.').lowercase()) {
+            "jpg" -> MediaKind.PHOTO
+            "mp4" -> MediaKind.VIDEO
+            else -> return@mapNotNull null
+        }
         MediaFile(href, name, kind, size.trim(), time.trim())
     }.toList()
 
