@@ -114,10 +114,10 @@ fun Viewer(vm: AppViewModel, preview: AppViewModel.Preview) {
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             val local = preview.local
+            if (file.kind == MediaKind.VIDEO) Video(local)
             when {
                 local == null -> Loading(preview.percent)
                 file.kind == MediaKind.PHOTO -> Photo(local)
-                else -> Video(local)
             }
         }
         SavingBar(saving)
@@ -187,17 +187,27 @@ private fun Photo(file: File) {
     } ?: CircularProgressIndicator(color = Color.White)
 }
 
-/** The video with the platform player and its controls. */
+/**
+ * The video with the platform player and its controls. The view is made
+ * as soon as the viewer opens and gets the file once fetched: a VideoView
+ * added after the screen had been still for a few seconds never got its
+ * surface, so long downloads stayed black.
+ */
 @Composable
-private fun Video(file: File) {
+private fun Video(file: File?) {
     AndroidView(
         factory = { ctx ->
             VideoView(ctx).apply {
                 val controls = MediaController(ctx)
                 controls.setAnchorView(this)
                 setMediaController(controls)
-                setVideoPath(file.path)
                 setOnPreparedListener { start() }
+            }
+        },
+        update = { v ->
+            if (file != null && v.tag != file) {
+                v.tag = file
+                v.setVideoPath(file.path)
             }
         },
         onRelease = { it.stopPlayback() },
