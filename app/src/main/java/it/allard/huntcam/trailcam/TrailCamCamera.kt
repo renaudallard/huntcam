@@ -1,0 +1,278 @@
+/*
+ * Copyright (c) 2026, Renaud Allard <renaud@allard.it>
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice,
+ *    this list of conditions and the following disclaimer.
+ *
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+ * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+ * THE POSSIBILITY OF SUCH DAMAGES.
+ */
+
+package it.allard.huntcam.trailcam
+
+import android.bluetooth.BluetoothDevice
+import android.content.Context
+import it.allard.huntcam.AppLog
+import it.allard.huntcam.camera.Camera
+import it.allard.huntcam.camera.CameraInfo
+import it.allard.huntcam.camera.CameraState
+import it.allard.huntcam.camera.CameraState.Step
+import it.allard.huntcam.camera.CameraWifi
+import it.allard.huntcam.camera.CaptureMode
+import it.allard.huntcam.camera.FrameSink
+import it.allard.huntcam.camera.MediaFile
+import it.allard.huntcam.camera.MediaKind
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.io.IOException
+import java.io.OutputStream
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+
+/**
+ * A Wi-Fi camera driven by the TrailCam Go app: woken over BLE, then
+ * reached on its own access point through TrailCam Go's ArLink library,
+ * which carries JSON commands, live frames and files.
+ */
+class TrailCamCamera(
+    private val context: Context,
+    private val device: BluetoothDevice,
+    advertisedName: String,
+    private val scope: CoroutineScope,
+) : Camera {
+    override val name = advertisedName
+
+    private val _state = MutableStateFlow<CameraState>(CameraState.Idle)
+    override val state: StateFlow<CameraState> = _state.asStateFlow()
+
+    @Volatile
+    private var wifi: CameraWifi? = null
+
+    @Volatile
+    private var handle = -1
+
+    override suspend fun connect() {
+        try {
+            if (!ArLink.load(context)) throw IOException("TrailCam Go library missing")
+            set(CameraState.Connecting(Step.BLUETOOTH))
+            val ap = TrailCamBle(context, device).wake()
+            set(CameraState.Connecting(Step.WAKING))
+            delay(AP_BOOT_MS)
+
+            set(CameraState.Connecting(Step.WIFI))
+            wifi = CameraWifi.join(context, ap.ssid, ap.passphrase, ::onLinkLost, ap.bssid)
+
+            set(CameraState.Connecting(Step.SYNC))
+            ArLink.onDisconnect = { h -> if (h == handle) onLinkLost() }
+            handle = ArLink.login(LAN_UID, PASSWORD, CONN_LAN, LOGIN_TIMEOUT_S, 0, 0)
+            val info = ArLink.command(handle, JSONObject().put("cmdId", CMD_GET_INFO))
+            set(
+                CameraState.Connected(
+                    CameraInfo(
+                        model = info.optString("modelName"),
+                        firmware = info.optString("fwVerName"),
+                        mode = CaptureMode.VIDEO,
+                    ),
+                ),
+            )
+        } catch (e: TimeoutCancellationException) {
+            AppLog.e(TAG, "timed out", e)
+            close()
+            set(CameraState.Failed("camera did not answer in time"))
+        } catch (e: CancellationException) {
+            AppLog.i(TAG, "connect cancelled")
+            close()
+            throw e
+        } catch (e: Exception) {
+            AppLog.e(TAG, "connect failed", e)
+            close()
+            set(CameraState.Failed(e.message ?: e.toString()))
+        }
+    }
+
+    private fun set(s: CameraState) {
+        AppLog.i(TAG, "$name: $s")
+        _state.value = s
+    }
+
+    override fun submitCode(code: String) {}
+
+    private fun onLinkLost() {
+        AppLog.w(TAG, "link lost while ${_state.value}")
+        scope.launch {
+            if (_state.value is CameraState.Connected) {
+                close()
+                set(CameraState.Failed("camera link lost"))
+            }
+        }
+    }
+
+    override suspend fun disconnect() {
+        close()
+        set(CameraState.Disconnected)
+    }
+
+    override fun close() {
+        ArLink.sink = null
+        ArLink.onDisconnect = null
+        val h = handle
+        handle = -1
+        if (h >= 0) ArLink.logout(h)
+        wifi?.release()
+        wifi = null
+    }
+
+    private suspend fun cmd(id: Int, json: JSONObject = JSONObject()): JSONObject {
+        val h = handle
+        if (h < 0) throw IOException("not connected")
+        return ArLink.command(h, json.put("cmdId", id))
+    }
+
+    /* The camera captures with dedicated commands, so the mode only drives the screen. */
+    override suspend fun setMode(mode: CaptureMode): Boolean = true
+
+    override suspend fun takePhoto(): Boolean {
+        cmd(CMD_SNAP)
+        return true
+    }
+
+    override suspend fun setRecording(on: Boolean): Boolean {
+        if (on) cmd(CMD_RECORD, JSONObject().put("recordFileDurationS", RECORD_S)) else cmd(CMD_STOP_RECORD)
+        return true
+    }
+
+    override fun liveUrl(mode: CaptureMode): String? = null
+
+    override suspend fun startFrames(sink: FrameSink) {
+        ArLink.resetFrameLog()
+        ArLink.sink = sink
+        cmd(CMD_START_AV)
+    }
+
+    override suspend fun stopFrames() {
+        ArLink.sink = null
+        if (handle >= 0) {
+            try {
+                cmd(CMD_STOP_AV)
+            } catch (e: IOException) {
+                AppLog.w(TAG, "stop live", e)
+            }
+        }
+    }
+
+    override suspend fun listMedia(): List<MediaFile> {
+        val files = ArrayList<MediaFile>()
+        var page = 0
+        while (true) {
+            val r = cmd(CMD_LIST, JSONObject().put("itemCntPerPage", PAGE_SIZE).put("pageNo", page))
+            val ret = r.optInt("getMediaListRet", 0)
+            if (ret != 0) throw IOException("media list refused ($ret)")
+            val list = r.optJSONArray("mediaFiles") ?: break
+            for (i in 0 until list.length()) mediaFile(list.getJSONObject(i))?.let(files::add)
+            if (!r.optBoolean("hasMore", false) || list.length() == 0) break
+            page++
+        }
+        AppLog.i(TAG, "${files.size} files")
+        return files.sortedByDescending { it.time?.toEpochSecond(ZoneOffset.UTC) ?: Long.MIN_VALUE }
+    }
+
+    override suspend fun thumbnail(file: MediaFile): ByteArray? {
+        val (type, dir, num) = address(file)
+        return try {
+            ArLink.thumbnail(handle, type, dir, num)
+        } catch (e: IOException) {
+            AppLog.w(TAG, "thumbnail ${file.name}", e)
+            null
+        }
+    }
+
+    /* The listing already carries the camera's clock. */
+    override suspend fun captureTime(file: MediaFile): LocalDateTime? = file.time
+
+    override suspend fun download(file: MediaFile, out: OutputStream) {
+        val (type, dir, num) = address(file)
+        ArLink.download(handle, type, dir, num, out)
+    }
+
+    override suspend fun delete(file: MediaFile): Boolean {
+        val (type, dir, num) = address(file)
+        val r = cmd(CMD_DELETE, JSONObject().put("fileType", type).put("dirNum", dir).put("mediaNum", num))
+        return r.optInt("delRet", -1) == 0
+    }
+
+    private companion object {
+        const val TAG = "trailcam"
+
+        // Wi-Fi cameras answer to this fixed id, with "admin" unless the
+        // user changed the camera password in TrailCam Go.
+        const val LAN_UID = "LBCS-000000-CCCJJ"
+        const val PASSWORD = "admin"
+        const val CONN_LAN = 1
+        const val LOGIN_TIMEOUT_S = 15
+
+        // TrailCam Go waits this long after BLE before joining the access point.
+        const val AP_BOOT_MS = 5_000L
+
+        const val CMD_GET_INFO = 512
+        const val CMD_START_AV = 258
+        const val CMD_STOP_AV = 259
+        const val CMD_SNAP = 641
+        const val CMD_RECORD = 643
+        const val CMD_STOP_RECORD = 644
+        const val CMD_LIST = 768
+        const val CMD_DELETE = 773
+        const val RECORD_S = 60
+        const val PAGE_SIZE = 30
+
+        // fileType: 0 photo, 1 MP4, 2 AVI.
+        private val EXT = arrayOf("JPG", "MP4", "AVI")
+
+        /** id is "fileType/dirNum/mediaNum", the triple every file command takes. */
+        fun mediaFile(o: JSONObject): MediaFile? {
+            val type = o.optInt("fileType", -1)
+            if (type !in EXT.indices) return null
+            val dir = o.optInt("mediaDirNum")
+            val num = o.optInt("mediaNum")
+            // Seconds of the camera's local time, stored as if UTC.
+            val t = o.optLong("mediaTime", 0L)
+            val time = if (t > 0) LocalDateTime.ofEpochSecond(t, 0, ZoneOffset.UTC) else null
+            val ms = o.optLong("durationMs", 0L)
+            return MediaFile(
+                id = "$type/$dir/$num",
+                name = "%03d_%04d.%s".format(dir, num, EXT[type]),
+                kind = if (type == 0) MediaKind.PHOTO else MediaKind.VIDEO,
+                size = if (type == 0 || ms <= 0) "" else "${(ms + 500) / 1000} s",
+                time = time,
+            )
+        }
+
+        fun address(f: MediaFile): Triple<Int, Int, Int> {
+            val p = f.id.split('/')
+            return Triple(p[0].toInt(), p[1].toInt(), p[2].toInt())
+        }
+    }
+}

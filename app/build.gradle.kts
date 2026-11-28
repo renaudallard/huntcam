@@ -97,4 +97,6 @@ dependencies {
     implementation("androidx.fragment:fragment:1.3.6")
 
     testImplementation("junit:junit:4.13.2")
+    // android.jar only has stubs of org.json; unit tests need the real one.
+    testImplementation("org.json:json:20260814")
 }

@@ -1,0 +1,224 @@
+/*
+ * Copyright (c) 2026, Renaud Allard <renaud@allard.it>
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice,
+ *    this list of conditions and the following disclaimer.
+ *
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+ * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+ * THE POSSIBILITY OF SUCH DAMAGES.
+ */
+
+package it.allard.huntcam.trailcam
+
+import android.content.Context
+import com.xlink.arlink.ArLinkApi
+import it.allard.huntcam.AppLog
+import it.allard.huntcam.camera.FrameSink
+import it.allard.huntcam.camera.VideoFrame
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeout
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.io.OutputStream
+import java.util.Calendar
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * Coroutine face of libArLink: login, JSON commands matched to their
+ * replies by sequence number, thumbnails, downloads and live frames. The
+ * library is process wide, so this is a singleton.
+ */
+internal object ArLink : ArLinkApi.Listener {
+    private const val TAG = "arlink"
+    private const val COMMAND_TIMEOUT_MS = 30_000L
+
+    @Volatile
+    private var api: ArLinkApi? = null
+    private val seq = AtomicInteger()
+    private val logins = ConcurrentHashMap<Int, CompletableDeferred<Int>>()
+    private val replies = ConcurrentHashMap<Int, CompletableDeferred<String>>()
+    private val thumbs = ConcurrentHashMap<Pair<Int, Int>, CompletableDeferred<ByteArray>>()
+    private val downloads = ConcurrentHashMap<Pair<Int, Int>, Channel<ByteArray>>()
+
+    @Volatile
+    var sink: FrameSink? = null
+
+    @Volatile
+    var onDisconnect: ((Int) -> Unit)? = null
+
+    private var framesSeen = 0
+
+    /** Load the user's copy of the library once. False when it is missing. */
+    @Synchronized
+    fun load(context: Context): Boolean {
+        if (api != null) return true
+        val f = ArLinkLibrary.file(context)
+        if (!f.isFile && !ArLinkLibrary.importInstalled(context)) return false
+        // The library needs the C++ runtime HuntCam ships for libVLC.
+        System.loadLibrary("c++_shared")
+        val a = ArLinkApi.load(f.path, this)
+        a.setLogPath(File(context.getExternalFilesDir(null) ?: context.filesDir, "arlink.log").path, 5 * 1024 * 1024)
+        AppLog.i(TAG, "loaded ${a.getSdkVersion()}, init ${a.init()}")
+        api = a
+        return true
+    }
+
+    /** Log in to a camera, returning its session handle. */
+    suspend fun login(uid: String, pwd: String, connType: Int, timeoutS: Int, a: Int, b: Int): Int {
+        val lib = api ?: throw IOException("ArLink not loaded")
+        val s = seq.incrementAndGet()
+        val result = CompletableDeferred<Int>()
+        logins[s] = result
+        try {
+            // The camera's clock is set from the phone's local time.
+            val c = Calendar.getInstance()
+            val local = ((System.currentTimeMillis() + c.get(Calendar.ZONE_OFFSET) + c.get(Calendar.DST_OFFSET)) / 1000).toInt()
+            val handle = lib.logIn(uid, pwd, s, connType, local, timeoutS, a, b)
+            AppLog.i(TAG, "logIn $uid pwd ${AppLog.secret(pwd)} type $connType seq $s -> handle $handle")
+            if (handle < 0) throw IOException("login refused ($handle)")
+            val err = withTimeout((timeoutS + 5) * 1000L) { result.await() }
+            if (err == -2) throw IOException("wrong camera password")
+            if (err != 0) throw IOException("login failed ($err)")
+            return handle
+        } finally {
+            logins.remove(s)
+        }
+    }
+
+    fun logout(handle: Int) {
+        AppLog.i(TAG, "logOut $handle -> ${api?.logOut(handle)}")
+    }
+
+    /** Send [json] and return the camera's JSON reply. */
+    suspend fun command(handle: Int, json: JSONObject, timeoutMs: Long = COMMAND_TIMEOUT_MS): JSONObject {
+        val lib = api ?: throw IOException("ArLink not loaded")
+        val s = seq.incrementAndGet()
+        val reply = CompletableDeferred<String>()
+        replies[s] = reply
+        try {
+            val text = json.toString()
+            val rc = lib.sendCommand(handle, text, text.length, s)
+            AppLog.i(TAG, "send seq $s rc $rc: $text")
+            if (rc < 0) throw IOException("send failed ($rc)")
+            val answer = withTimeout(timeoutMs) { reply.await() }
+            AppLog.i(TAG, "reply seq $s: ${answer.take(600)}")
+            return JSONObject(answer)
+        } finally {
+            replies.remove(s)
+        }
+    }
+
+    /** Ask for a thumbnail and wait for its data. */
+    suspend fun thumbnail(handle: Int, fileType: Int, dir: Int, num: Int): ByteArray {
+        val key = dir to num
+        val data = CompletableDeferred<ByteArray>()
+        thumbs[key] = data
+        try {
+            command(handle, filesCommand(772, "thumbnailReqs", fileType, dir, num))
+            return withTimeout(COMMAND_TIMEOUT_MS) { data.await() }
+        } finally {
+            thumbs.remove(key)
+        }
+    }
+
+    /** Download one file into [out], chunk by chunk as the camera sends it. */
+    suspend fun download(handle: Int, fileType: Int, dir: Int, num: Int, out: OutputStream) {
+        val key = dir to num
+        val chunks = Channel<ByteArray>(Channel.UNLIMITED)
+        downloads[key] = chunks
+        try {
+            command(handle, filesCommand(1285, "downloadReqs", fileType, dir, num))
+            var bytes = 0L
+            // Each chunk must arrive within the command timeout.
+            while (true) {
+                val chunk = withTimeout(COMMAND_TIMEOUT_MS) { chunks.receiveCatching() }.getOrNull() ?: break
+                out.write(chunk)
+                bytes += chunk.size
+            }
+            AppLog.i(TAG, "downloaded $dir/$num: ${bytes}B")
+        } finally {
+            downloads.remove(key)
+        }
+    }
+
+    private fun filesCommand(cmd: Int, list: String, fileType: Int, dir: Int, num: Int) = JSONObject()
+        .put("cmdId", cmd)
+        .put(list, org.json.JSONArray().put(JSONObject().put("fileType", fileType).put("dirNum", dir).put("mediaNum", num)))
+
+    /* Library callbacks, on its own threads. */
+
+    override fun onLoginResult(handle: Int, errCode: Int, seq: Int) {
+        AppLog.i(TAG, "onLoginResult handle $handle err $errCode seq $seq")
+        logins[seq]?.complete(errCode)
+    }
+
+    override fun onCmdResult(handle: Int, errCode: Int, json: ByteArray?, seq: Int) {
+        val r = replies[seq] ?: return AppLog.w(TAG, "unexpected reply seq $seq err $errCode")
+        if (errCode != 0) {
+            AppLog.w(TAG, "command seq $seq error $errCode")
+            r.completeExceptionally(IOException("camera error $errCode"))
+        } else {
+            r.complete(String(json ?: ByteArray(0), Charsets.UTF_8))
+        }
+    }
+
+    override fun onEvent(handle: Int, json: ByteArray?, seq: Int) {
+        AppLog.i(TAG, "event handle $handle: ${String(json ?: ByteArray(0), Charsets.UTF_8)}")
+    }
+
+    override fun onDisconnected(handle: Int) {
+        AppLog.w(TAG, "disconnected handle $handle")
+        onDisconnect?.invoke(handle)
+    }
+
+    override fun onVideo(
+        handle: Int, data: ByteArray?, len: Int, codec: Int, ts: Long, seq: Int,
+        keyFrame: Int, width: Int, height: Int,
+    ) {
+        if (data == null || len <= 0 || len > data.size) return
+        // The first frames and every 300th show what the camera really sends.
+        if (framesSeen++ % 300 == 0) {
+            AppLog.i(TAG, "frame ${framesSeen - 1}: ${len}B codec $codec ts $ts seq $seq key $keyFrame ${width}x$height")
+        }
+        sink?.onFrame(VideoFrame(data, len, codec == 1, keyFrame == 1, width, height))
+    }
+
+    override fun onThumbnail(handle: Int, devId: String?, dirNum: Int, mediaNum: Int, fileType: Int, size: Int, data: ByteArray?) {
+        AppLog.i(TAG, "thumbnail $dirNum/$mediaNum type $fileType ${data?.size}B")
+        if (data != null) thumbs[dirNum to mediaNum]?.complete(data)
+    }
+
+    override fun onDownload(
+        handle: Int, devId: String?, dirNum: Int, mediaNum: Int, fileType: Int, len: Int, data: ByteArray?,
+        total: Int, index: Int,
+    ) {
+        val ch = downloads[dirNum to mediaNum] ?: return
+        if (data != null && len in 1..data.size) ch.trySend(data.copyOf(len))
+        // A single packet when total is 0, else the last index closes it.
+        if (total <= 0 || index >= total - 1) ch.close()
+    }
+
+    fun resetFrameLog() {
+        framesSeen = 0
+    }
+}

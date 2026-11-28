@@ -28,6 +28,8 @@
 package it.allard.huntcam.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +49,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -69,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.allard.huntcam.AppViewModel
 import it.allard.huntcam.R
+import it.allard.huntcam.camera.Brand
 import it.allard.huntcam.camera.Camera
 import it.allard.huntcam.camera.CameraState
 
@@ -119,6 +123,10 @@ private fun CameraScreen(vm: AppViewModel, cam: Camera) {
 private fun ScanScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit) {
     val found by vm.found.collectAsStateWithLifecycle()
     val scanning by vm.scanning.collectAsStateWithLifecycle()
+    val arlink by vm.arlink.collectAsStateWithLifecycle()
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(vm::importLibrary)
+    }
     Column(Modifier.fillMaxSize()) {
         TopAppBar(title = { Text(stringResource(R.string.app_name)) })
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -137,6 +145,12 @@ private fun ScanScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit) 
                 Text(stringResource(R.string.scanning_hint), style = MaterialTheme.typography.bodySmall)
             } else if (found.isEmpty()) {
                 Text(stringResource(R.string.no_camera))
+            }
+            if (!arlink && found.any { it.brand == Brand.TRAILCAM }) {
+                Text(stringResource(R.string.library_needed), style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = { pick.launch(arrayOf("*/*")) }) {
+                    Text(stringResource(R.string.library_pick))
+                }
             }
         }
         LazyColumn {

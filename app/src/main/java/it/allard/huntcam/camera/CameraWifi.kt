@@ -29,6 +29,7 @@ package it.allard.huntcam.camera
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.MacAddress
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
@@ -57,18 +58,29 @@ class CameraWifi private constructor(
         private const val JOIN_TIMEOUT_MS = 120_000
         private const val TAG = "wifi"
 
-        /** Join [ssid] and bind to it. [onLost] runs on a binder thread. */
+        /**
+         * Join [ssid], on [bssid] when the camera gave it, and bind to it.
+         * [onLost] runs on a binder thread.
+         */
         suspend fun join(
             context: Context,
             ssid: String,
             passphrase: String,
             onLost: () -> Unit,
+            bssid: String? = null,
         ): CameraWifi {
             val cm = context.getSystemService(ConnectivityManager::class.java)
-            val specifier = WifiNetworkSpecifier.Builder()
+            val builder = WifiNetworkSpecifier.Builder()
                 .setSsid(ssid)
                 .setWpa2Passphrase(passphrase)
-                .build()
+            if (bssid != null) {
+                try {
+                    builder.setBssid(MacAddress.fromString(bssid))
+                } catch (_: IllegalArgumentException) {
+                    AppLog.w(TAG, "ignoring bad BSSID '$bssid'")
+                }
+            }
+            val specifier = builder.build()
             val request = NetworkRequest.Builder()
                 .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
                 .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -91,7 +103,7 @@ class CameraWifi private constructor(
                     if (available.isCompleted) onLost()
                 }
             }
-            AppLog.i(TAG, "request '$ssid' passphrase ${AppLog.secret(passphrase)}")
+            AppLog.i(TAG, "request '$ssid' bssid $bssid passphrase ${AppLog.secret(passphrase)}")
             cm.requestNetwork(request, callback, JOIN_TIMEOUT_MS)
             val network = try {
                 available.await()

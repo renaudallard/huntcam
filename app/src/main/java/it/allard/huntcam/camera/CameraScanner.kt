@@ -36,6 +36,8 @@ import android.bluetooth.le.ScanSettings
 import android.content.Context
 import androidx.core.util.size
 import it.allard.huntcam.AppLog
+import it.allard.huntcam.trailcam.TrailCam
+import it.allard.huntcam.trailcam.TrailCamCamera
 import it.allard.huntcam.wildlife.Wildlife
 import it.allard.huntcam.wildlife.WildlifeCamera
 import kotlinx.coroutines.CoroutineScope
@@ -44,7 +46,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import java.io.IOException
 
-enum class Brand { WILDLIFE }
+enum class Brand { WILDLIFE, TRAILCAM }
 
 /** A camera heard over BLE. */
 data class FoundCamera(
@@ -55,6 +57,7 @@ data class FoundCamera(
 ) {
     fun open(context: Context, scope: CoroutineScope): Camera = when (brand) {
         Brand.WILDLIFE -> WildlifeCamera(context, device, name, scope)
+        Brand.TRAILCAM -> TrailCamCamera(context, device, name, scope)
     }
 }
 
@@ -71,16 +74,19 @@ class CameraScanner(context: Context) {
         val seen = HashSet<String>()
         val callback = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
-                val name = result.scanRecord?.deviceName ?: result.device.name
+                val rec = result.scanRecord
+                val name = rec?.deviceName ?: result.device.name
                 val brand = when {
                     Wildlife.matches(name) -> Brand.WILDLIFE
+                    TrailCam.matches(rec?.serviceUuids?.map { it.uuid }, rec?.getManufacturerSpecificData(TrailCam.MAKER)) ->
+                        Brand.TRAILCAM
                     else -> null
                 }
                 if (seen.add(result.device.address)) {
                     AppLog.i(TAG, "${describe(result, name)} -> ${brand ?: "ignored"}")
                 }
-                if (name != null && brand != null) {
-                    trySend(FoundCamera(result.device, name, brand, result.rssi))
+                if (brand != null) {
+                    trySend(FoundCamera(result.device, name ?: result.device.address, brand, result.rssi))
                 }
             }
 

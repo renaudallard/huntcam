@@ -183,10 +183,50 @@ Reply: `cmdRet`.
 | 100 | PTZ motor at limit |
 | 101 | PTZ calibration finished |
 
-## BLE discovery
+## Connecting a Wi-Fi camera
 
-Scan filter on service UUID `00008801-0000-1000-8000-00805f9b34fb`,
-manufacturer data ID 6535 (0x1987), at least 8 bytes. Bytes 6 and 7 hold a
-big endian model ID checked against the list in `e5/a.java`. Writes go to
-characteristic `00000002-0000-1000-8000-00805f9b34fb`. The BLE command
-set has not been mapped yet.
+Implemented in `app/src/main/java/it/allard/huntcam/trailcam/`, verified
+on a WOLFANG WT09 (firmware `WOLFANG WT09 V2.1.0.2-D`, model `E330WHB`).
+
+### Scan
+
+Service UUID `00008801-0000-1000-8000-00805f9b34fb` and manufacturer
+data ID 6535 (0x1987), at least 8 bytes. Bytes 0 to 5 are the camera MAC,
+bytes 6 and 7 a big endian product id; 4096 and up are cellular cameras.
+The WT09 advertises as `TC100_66E4` with data
+`f4c1561466e4015ef4c1561466e4015e`, product 350.
+
+### BLE wake
+
+Service 8801: notifications on `00000003-...`, writes (with response)
+on `00000002-...`. The app only calls `setCharacteristicNotification`;
+writing the 0x2902 descriptor as well does no harm.
+
+Messages both ways: `13 57`, message id (u16 LE), body length (u32 LE, at
+most 512), body. No checksum, no encryption. Notifications are at most
+20 bytes and get reassembled.
+
+The only command: message 1 with no body, `13 57 01 00 00 00 00 00`,
+always written as 20 bytes (zero padded). The camera answers message 1
+with JSON about 7 s later:
+
+```
+{"ret":0,"ssid":"TrailCam_42FD","bssid":"34:1F:C4:58:42:FD","pwd":"..."}
+```
+
+`ret` -1 battery low, -2 Wi-Fi failed, -4 powered off. The app waits
+20 s and retries once, then falls back to Wi-Fi details cached from an
+earlier connection (HuntCam does not cache).
+
+### Wi-Fi and login
+
+Close BLE, wait 5 s, join the access point with `WifiNetworkSpecifier`
+(SSID, BSSID, WPA2 passphrase), bind the process to it. Then
+`logIn("LBCS-000000-CCCJJ", "admin", seq, 1, localTimeSec, 15, 0, 0)`;
+the native library finds the camera on the LAN itself. First command
+`{"cmdId":512}`. There is no keepalive at the Java level and no BLE
+sleep command; disconnecting is `logOut` and unbinding.
+
+On the WT09: join about 23 s, login 0.7 s, `258` answers
+`{"errorMsg":"Success","result":0,"cmdId":258}`, then H.264 1280x720 at
+about 25 fps arrives in `OnVideo_RecvData` with codec 0.

@@ -27,6 +27,12 @@
         android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- TrailCam cameras need TrailCam Go's own library, taken from the
+         installed app when there is one. -->
+    <queries>
+        <package android:name="com.xlink.trailcamgo" />
+    </queries>
+
     <!-- The camera only speaks plain HTTP on its own network. -->
     <application
         android:name=".App"

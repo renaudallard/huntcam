@@ -90,7 +90,12 @@ fun LiveScreen(vm: AppViewModel, cam: Camera, info: CameraInfo) {
             if (busy) {
                 CircularProgressIndicator()
             } else {
-                LiveVideo(cam.liveUrl(mode), Modifier.fillMaxSize())
+                val url = cam.liveUrl(mode)
+                if (url != null) {
+                    LiveVideo(url, Modifier.fillMaxSize())
+                } else {
+                    FrameVideo(cam, Modifier.fillMaxSize())
+                }
             }
         }
         Column(

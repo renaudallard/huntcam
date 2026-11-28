@@ -10,11 +10,12 @@ Early. The protocol code follows what the vendor apps do (see `docs/`).
 | Brand | Vendor app | Status |
 |---|---|---|
 | Wildlife Cam | WILDLIFE CAM (`com.jght.jgcam`) | works on a WOLFANG WT03S: wake over BLE, join Wi-Fi, live view, photo, video, file list with capture times, download, delete |
-| TrailCam Go | TrailCam Go (`com.xlink.trailcamgo`) | protocol mapped in `docs/arlink-protocol.md`, no driver yet |
+| TrailCam Go | TrailCam Go (`com.xlink.trailcamgo`) | connects to a WOLFANG WT09: wake over BLE, join Wi-Fi, login, live view. Photo, video and files are written but not yet tried on the camera |
 
 ## How it works
 
-1. Scan over BLE. Cameras are recognized by their advertised name.
+1. Scan over BLE. Cameras are recognized by their advertised name or,
+   for TrailCam Go ones, their advertised service and manufacturer data.
 2. Connect: the app reads the camera's Wi-Fi credentials over BLE, the
    camera starts its access point, and Android shows its dialog to join
    it. The whole app is then bound to that network.
@@ -22,6 +23,16 @@ Early. The protocol code follows what the vendor apps do (see `docs/`).
 4. Disconnect turns the camera's Wi-Fi off.
 
 Saved files go to `Pictures/HuntCam` and `Movies/HuntCam`.
+
+## TrailCam Go cameras
+
+These cameras speak a proprietary P2P protocol that only TrailCam Go's
+native library, `libArLink.so`, implements. That library is not
+HuntCam's to redistribute, so HuntCam takes it from the user's own copy
+of TrailCam Go: from the installed app when there is one, otherwise from
+an APK or XAPK file picked on the scan screen. It is kept read-only in
+the app's private storage and loaded at runtime; the Java side it binds
+to is `com.xlink.arlink.ArLinkApi`.
 
 ## Logs
 
@@ -87,9 +98,13 @@ Wildlife app uses, which makes the APK large.
 
 ```
 app/src/main/java/it/allard/huntcam/
-  camera/    brand neutral: Camera interface, BLE scanner, Wi-Fi join
-  wildlife/  Wildlife Cam driver: protocol, BLE session, HTTP client
-  ui/        Compose screens
+  camera/    brand neutral: Camera interface, BLE scanner and GATT link,
+             Wi-Fi join, EXIF reader
+  wildlife/  Wildlife Cam driver: protocol, HTTP client
+  trailcam/  TrailCam Go driver: BLE wake, ArLink wrapper, library import
+  ui/        Compose screens, VLC and MediaCodec live views
+app/src/main/java/com/xlink/arlink/
+             the class libArLink.so binds to
 docs/        protocol notes taken from the vendor apps
 ```
 

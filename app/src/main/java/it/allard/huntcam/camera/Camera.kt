@@ -52,8 +52,16 @@ interface Camera {
     suspend fun takePhoto(): Boolean
     suspend fun setRecording(on: Boolean): Boolean
 
-    /** Where the live view of [mode] can be played from. */
-    fun liveUrl(mode: CaptureMode): String
+    /**
+     * Where the live view of [mode] can be played from, or null when the
+     * camera pushes encoded frames instead, see [startFrames].
+     */
+    fun liveUrl(mode: CaptureMode): String?
+
+    /** Start pushing live frames to [sink], for cameras without a live URL. */
+    suspend fun startFrames(sink: FrameSink) {}
+
+    suspend fun stopFrames() {}
 
     /** May leave capture mode, call [setMode] afterwards, also when it fails. */
     suspend fun listMedia(): List<MediaFile>
@@ -64,6 +72,21 @@ interface Camera {
 
     suspend fun download(file: MediaFile, out: OutputStream)
     suspend fun delete(file: MediaFile): Boolean
+}
+
+/** One encoded video frame, Annex B, H.264 or H.265. */
+class VideoFrame(
+    val data: ByteArray,
+    val size: Int,
+    val hevc: Boolean,
+    val keyFrame: Boolean,
+    val width: Int,
+    val height: Int,
+)
+
+/** Receives live frames on the driver's thread; must not block. */
+fun interface FrameSink {
+    fun onFrame(frame: VideoFrame)
 }
 
 enum class CaptureMode { PHOTO, VIDEO }

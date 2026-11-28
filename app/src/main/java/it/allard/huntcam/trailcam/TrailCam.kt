@@ -1,0 +1,138 @@
+/*
+ * Copyright (c) 2026, Renaud Allard <renaud@allard.it>
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice,
+ *    this list of conditions and the following disclaimer.
+ *
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+ * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+ * THE POSSIBILITY OF SUCH DAMAGES.
+ */
+
+package it.allard.huntcam.trailcam
+
+import org.json.JSONException
+import org.json.JSONObject
+import java.util.UUID
+
+/*
+ * Cameras driven by the TrailCam Go app (com.xlink.trailcamgo). See
+ * docs/arlink-protocol.md.
+ */
+internal object TrailCam {
+    val SERVICE: UUID = UUID.fromString("00008801-0000-1000-8000-00805f9b34fb")
+    val NOTIFY: UUID = UUID.fromString("00000003-0000-1000-8000-00805f9b34fb")
+    val WRITE: UUID = UUID.fromString("00000002-0000-1000-8000-00805f9b34fb")
+
+    /**
+     * The one BLE command a Wi-Fi camera gets: message 1 with no body,
+     * which starts its access point. The app always writes 20 bytes.
+     */
+    val WAKE: ByteArray = byteArrayOf(0x13, 0x57, 1, 0, 0, 0, 0, 0) + ByteArray(12)
+    const val MSG_WAKE = 1
+
+    /** Manufacturer id of the advertisement, 6535. */
+    const val MAKER = 0x1987
+
+    /** Product ids from here on are cellular cameras, reached through the cloud. */
+    const val FIRST_CELLULAR = 4096
+
+    /** Bytes 6 and 7 of the manufacturer data, big endian; null when too short. */
+    fun productId(maker: ByteArray?): Int? =
+        if (maker == null || maker.size < 8) null else ((maker[6].toInt() and 0xFF) shl 8) or (maker[7].toInt() and 0xFF)
+
+    /** A Wi-Fi camera HuntCam can drive: TrailCam Go's own scan filter. */
+    fun matches(services: List<UUID>?, maker: ByteArray?): Boolean {
+        val id = productId(maker) ?: return false
+        return services?.contains(SERVICE) == true && id < FIRST_CELLULAR
+    }
+}
+
+/*
+ * BLE messages, both ways: 0x13 0x57, message id (u16 LE), body length
+ * (u32 LE, at most 512), body. No checksum, no encryption.
+ */
+internal class BleFrames {
+    private var buf = ByteArray(0)
+
+    /** Add one notification, return the complete messages as (id, body). */
+    fun feed(bytes: ByteArray): List<Pair<Int, ByteArray>> {
+        // The app keeps at most 2048 bytes waiting.
+        buf = (buf + bytes).takeLast(MAX_BUFFER).toByteArray()
+        val out = ArrayList<Pair<Int, ByteArray>>()
+        var i = 0
+        while (buf.size - i >= HEADER) {
+            if (buf[i] != MAGIC0 || buf[i + 1] != MAGIC1) {
+                i++
+                continue
+            }
+            val len = u32le(buf, i + 4)
+            if (len > MAX_BODY) {
+                i++
+                continue
+            }
+            if (i + HEADER + len > buf.size) break
+            val id = (buf[i + 2].toInt() and 0xFF) or ((buf[i + 3].toInt() and 0xFF) shl 8)
+            out += id to buf.copyOfRange(i + HEADER, i + HEADER + len.toInt())
+            i += HEADER + len.toInt()
+        }
+        buf = buf.copyOfRange(i, buf.size)
+        return out
+    }
+
+    private fun u32le(b: ByteArray, at: Int): Long =
+        (0 until 4).fold(0L) { v, k -> v or ((b[at + k].toLong() and 0xFF) shl (8 * k)) }
+
+    private companion object {
+        const val MAGIC0: Byte = 0x13
+        const val MAGIC1: Byte = 0x57
+        const val HEADER = 8
+        const val MAX_BODY = 512L
+        const val MAX_BUFFER = 2048
+    }
+}
+
+/** What message 1 answers: the camera's access point, or why it has none. */
+internal sealed interface WakeReply {
+    data class Wifi(val ssid: String, val bssid: String, val passphrase: String) : WakeReply
+
+    data class Refused(val reason: String) : WakeReply
+}
+
+/** Body of message 1: {"ret":0,"ssid":..,"bssid":..,"pwd":..}. */
+internal fun wakeReply(body: ByteArray): WakeReply {
+    val o = try {
+        JSONObject(String(body, Charsets.UTF_8))
+    } catch (_: JSONException) {
+        return WakeReply.Refused("unreadable camera answer")
+    }
+    val reason = when (o.optInt("ret", -100)) {
+        0 -> null
+        -1 -> "camera battery too low"
+        -2 -> "camera Wi-Fi did not start"
+        -4 -> "camera is switched off"
+        else -> "camera error ${o.optInt("ret", -100)}"
+    }
+    if (reason != null) return WakeReply.Refused(reason)
+    val ssid = o.optString("ssid")
+    val bssid = o.optString("bssid")
+    val pwd = o.optString("pwd")
+    if (ssid.isEmpty() || bssid.isEmpty() || pwd.isEmpty()) return WakeReply.Refused("camera sent no Wi-Fi details")
+    return WakeReply.Wifi(ssid, bssid, pwd)
+}

@@ -30,6 +30,7 @@ package it.allard.huntcam
 import android.app.Application
 import android.content.ContentValues
 import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.compose.ui.graphics.ImageBitmap
@@ -43,6 +44,7 @@ import it.allard.huntcam.camera.CaptureMode
 import it.allard.huntcam.camera.FoundCamera
 import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
+import it.allard.huntcam.trailcam.ArLinkLibrary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -86,6 +88,36 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
+
+    /** Whether TrailCam Go's library is available for TrailCam cameras. */
+    private val _arlink = MutableStateFlow(false)
+    val arlink: StateFlow<Boolean> = _arlink.asStateFlow()
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            _arlink.value = ArLinkLibrary.present(app) || try {
+                ArLinkLibrary.importInstalled(app)
+            } catch (e: IOException) {
+                AppLog.w(TAG, "library from installed app", e)
+                false
+            }
+        }
+    }
+
+    /** Take TrailCam Go's library from a file the user picked. */
+    fun importLibrary(uri: Uri) {
+        val app = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            val ok = try {
+                ArLinkLibrary.importFrom(app, uri)
+            } catch (e: IOException) {
+                AppLog.w(TAG, "library from $uri", e)
+                false
+            }
+            _arlink.value = ArLinkLibrary.present(app)
+            _message.value = app.getString(if (ok) R.string.library_imported else R.string.library_not_found)
+        }
+    }
 
     fun startScan() {
         if (scanJob?.isActive == true) return
