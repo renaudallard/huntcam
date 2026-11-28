@@ -29,18 +29,54 @@ package it.allard.huntcam.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+
+/* The palette of TrailCam Go: grey window, white cards, green accent. */
+
+val Green = Color(0xFF508C46)
+val GreenDark = Color(0xFF268843)
+val Hint = Color(0xFF86909C)
+val Player = Color(0xFF212121)
+val Rec = Color(0xFFE53935)
+
+private val Light = lightColorScheme(
+    primary = Green,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFDCEBD8),
+    onPrimaryContainer = GreenDark,
+    secondary = GreenDark,
+    background = Color(0xFFF5F5F5),
+    onBackground = Color(0xFF1D2129),
+    surface = Color.White,
+    onSurface = Color(0xFF1D2129),
+    surfaceVariant = Color(0xFFF2F3F5),
+    onSurfaceVariant = Hint,
+    surfaceContainer = Color.White,
+    outline = Color(0xFFE5E6EB),
+    error = Rec,
+)
+
+private val Dark = darkColorScheme(
+    primary = Color(0xFF6AAE5E),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFF2F4A2A),
+    onPrimaryContainer = Color(0xFFDCEBD8),
+    secondary = Green,
+    background = Color.Black,
+    onBackground = Color.White,
+    surface = Color(0xFF2C2C2E),
+    onSurface = Color.White,
+    surfaceVariant = Color(0xFF3A3A3C),
+    onSurfaceVariant = Hint,
+    surfaceContainer = Color(0xFF2C2C2E),
+    outline = Color(0xFF48484A),
+    error = Rec,
+)
 
 @Composable
 fun HuntCamTheme(content: @Composable () -> Unit) {
-    val context = LocalContext.current
-    val colors = if (isSystemInDarkTheme()) {
-        dynamicDarkColorScheme(context)
-    } else {
-        dynamicLightColorScheme(context)
-    }
-    MaterialTheme(colorScheme = colors, content = content)
+    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, content = content)
 }
