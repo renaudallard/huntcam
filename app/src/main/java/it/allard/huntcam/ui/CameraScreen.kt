@@ -55,6 +55,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -172,40 +173,43 @@ private fun Tabs(
 
 @Composable
 private fun ConnectView(vm: AppViewModel, cam: Camera, state: CameraState) {
-    Column(
-        Modifier.fillMaxSize().systemBarsPadding().padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(
-            painterResource(R.drawable.ic_trailcam),
-            contentDescription = null,
-            tint = if (state is CameraState.Failed) MaterialTheme.colorScheme.onSurfaceVariant else Green,
-            modifier = Modifier.size(88.dp),
-        )
-        Spacer(Modifier.height(24.dp))
-        Text(cam.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(24.dp))
-        when (state) {
-            is CameraState.Failed -> {
-                Text(
-                    stringResource(R.string.connect_failed, state.reason),
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(32.dp))
-                Button(onClick = vm::leave, shape = RoundedCornerShape(24.dp), modifier = Modifier.width(220.dp)) {
-                    Text(stringResource(R.string.back))
+    // Gives the text the theme colours: without it the name was black on dark.
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            Modifier.fillMaxSize().systemBarsPadding().padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_trailcam),
+                contentDescription = null,
+                tint = if (state is CameraState.Failed) MaterialTheme.colorScheme.onSurfaceVariant else Green,
+                modifier = Modifier.size(88.dp),
+            )
+            Spacer(Modifier.height(24.dp))
+            Text(cam.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(24.dp))
+            when (state) {
+                is CameraState.Failed -> {
+                    Text(
+                        stringResource(R.string.connect_failed, state.reason),
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(32.dp))
+                    Button(onClick = vm::leave, shape = RoundedCornerShape(24.dp), modifier = Modifier.width(220.dp)) {
+                        Text(stringResource(R.string.back))
+                    }
                 }
+                is CameraState.Connecting, CameraState.NeedCode, CameraState.Idle -> {
+                    CircularProgressIndicator()
+                    Spacer(Modifier.height(16.dp))
+                    Text(stringResource(stepText(state)), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(32.dp))
+                    TextButton(onClick = vm::leave) { Text(stringResource(R.string.cancel)) }
+                }
+                else -> {}
             }
-            is CameraState.Connecting, CameraState.NeedCode, CameraState.Idle -> {
-                CircularProgressIndicator()
-                Spacer(Modifier.height(16.dp))
-                Text(stringResource(stepText(state)), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(32.dp))
-                TextButton(onClick = vm::leave) { Text(stringResource(R.string.cancel)) }
-            }
-            else -> {}
         }
     }
     if (state == CameraState.NeedCode) CodeDialog(onCode = vm::submitCode, onCancel = vm::leave)
