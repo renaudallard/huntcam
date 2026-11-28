@@ -39,7 +39,9 @@ import it.allard.huntcam.camera.CaptureMode
 import it.allard.huntcam.camera.FrameSink
 import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
+import it.allard.huntcam.camera.Mp4Writer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
@@ -47,7 +49,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.time.LocalDateTime
@@ -221,7 +225,88 @@ class TrailCamCamera(
 
     override suspend fun download(file: MediaFile, out: OutputStream, progress: (Int) -> Unit) {
         val (type, dir, num) = address(file)
-        ArLink.download(handle, type, dir, num, out, progress)
+        if (file.kind == MediaKind.PHOTO) {
+            ArLink.download(handle, type, dir, num, out, progress)
+        } else {
+            saveVideo(type, dir, num, out, progress)
+        }
+    }
+
+    /*
+     * The camera answers the download command for a video with nothing, so
+     * do what TrailCam Go does: play it back and record the frames into an
+     * MP4, here in the cache first and then copied to [out].
+     */
+    private suspend fun saveVideo(type: Int, dir: Int, num: Int, out: OutputStream, progress: (Int) -> Unit) {
+        val h = handle
+        val tmp = File.createTempFile("video", ".mp4", context.cacheDir)
+        val start = System.nanoTime()
+        try {
+            val writer = Mp4Writer(tmp)
+            val done = CompletableDeferred<Unit>()
+            var total = 0
+            var skipped = 0
+            val sink = object : ArLink.PlaybackSink {
+                override fun video(
+                    data: ByteArray, len: Int, hevc: Boolean, key: Boolean, width: Int, height: Int, ms: Long,
+                ) {
+                    // TrailCam Go drops these frames when saving.
+                    if (len >= 5 && data[0] == 0.toByte() && data[1] == 0.toByte() && data[2] == 0.toByte() &&
+                        data[3] == 1.toByte() && data[4] == 1.toByte()
+                    ) {
+                        skipped++
+                        return
+                    }
+                    writer.video(data, len, hevc, key, width, height, ms)
+                    if (total > 0) progress(minOf(99, writer.videoFrames * 100 / total))
+                }
+
+                override fun audio(data: ByteArray, len: Int, ms: Long) = writer.audio(data, len, ms)
+
+                override fun end() {
+                    done.complete(Unit)
+                }
+
+                override fun fail(e: IOException) {
+                    done.completeExceptionally(e)
+                }
+            }
+            try {
+                val (session, frames) = ArLink.startPlayback(h, type, dir, num, sink)
+                total = frames
+                try {
+                    // No end mark but frames still coming: keep waiting.
+                    var seen = -1
+                    while (withTimeoutOrNull(STALL_MS) { done.await() } == null) {
+                        if (writer.videoFrames == seen) throw IOException("video $dir/$num stalled after $seen frames")
+                        seen = writer.videoFrames
+                    }
+                } finally {
+                    try {
+                        ArLink.stopPlayback(h, session)
+                    } catch (e: IOException) {
+                        AppLog.w(TAG, "stop playback", e)
+                    }
+                }
+            } catch (e: Exception) {
+                // Release the muxer; the first failure is the one to report.
+                try {
+                    writer.close()
+                } catch (_: Exception) {
+                }
+                throw e
+            }
+            writer.close()
+            AppLog.i(
+                TAG,
+                "video $dir/$num: ${writer.videoFrames}/$total frames, $skipped skipped, ${tmp.length()}B " +
+                    "in ${(System.nanoTime() - start) / 1_000_000}ms",
+            )
+            tmp.inputStream().use { it.copyTo(out) }
+            progress(100)
+        } finally {
+            tmp.delete()
+        }
     }
 
     override suspend fun delete(file: MediaFile): Boolean {
@@ -252,6 +337,9 @@ class TrailCamCamera(
         const val CMD_LIST = 768
         const val CMD_DELETE = 773
         const val RECORD_S = 60
+
+        // A video save fails when this long passes without a new frame.
+        const val STALL_MS = 30_000L
         const val PAGE_SIZE = 30
 
         // fileType: 0 photo, 1 MP4, 2 AVI.

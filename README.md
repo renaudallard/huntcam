@@ -10,7 +10,7 @@ Early. The protocol code follows what the vendor apps do (see `docs/`).
 | Brand | Vendor app | Status |
 |---|---|---|
 | Wildlife Cam | WILDLIFE CAM (`com.jght.jgcam`) | works on a WOLFANG WT03S: wake over BLE, join Wi-Fi, live view, photo, video, file list with capture times, download, delete |
-| TrailCam Go | TrailCam Go (`com.xlink.trailcamgo`) | connects to a WOLFANG WT09: wake over BLE, join Wi-Fi, login, live view. Photo, video and files are written but not yet tried on the camera |
+| TrailCam Go | TrailCam Go (`com.xlink.trailcamgo`) | works on a WOLFANG WT09: wake over BLE, join Wi-Fi, live view, photo, video, file list, thumbnails, download (videos through playback), delete |
 
 ## How it works
 

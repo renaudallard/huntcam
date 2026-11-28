@@ -45,6 +45,7 @@ import java.io.OutputStream
 import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.random.Random
 
 /**
  * Coroutine face of libArLink: login, JSON commands matched to their
@@ -67,6 +68,7 @@ internal object ArLink : ArLinkApi.Listener {
     private val thumbs = ConcurrentHashMap<Pair<Int, Int>, CompletableDeferred<ByteArray>>()
     private val thumbLock = Mutex()
     private val downloads = ConcurrentHashMap<Pair<Int, Int>, Channel<Chunk>>()
+    private val playbacks = ConcurrentHashMap<Int, PlaybackSink>()
 
     @Volatile
     var sink: FrameSink? = null
@@ -121,6 +123,8 @@ internal object ArLink : ArLinkApi.Listener {
         val gone = IOException("camera disconnected")
         downloads.values.forEach { it.close(gone) }
         thumbs.values.forEach { it.completeExceptionally(gone) }
+        playbacks.values.forEach { it.fail(gone) }
+        playbacks.clear()
     }
 
     /** Send [json] and return the camera's JSON reply. */
@@ -200,6 +204,50 @@ internal object ArLink : ArLinkApi.Listener {
 
     private class Chunk(val data: ByteArray, val index: Int, val total: Int)
 
+    /** Receives one recorded video played back, on the library's threads. */
+    interface PlaybackSink {
+        fun video(data: ByteArray, len: Int, hevc: Boolean, key: Boolean, width: Int, height: Int, ms: Long)
+
+        fun audio(data: ByteArray, len: Int, ms: Long)
+
+        fun end()
+
+        fun fail(e: IOException)
+    }
+
+    /**
+     * Play a recorded file back into [sink], the way TrailCam Go saves
+     * videos: the camera does not send them through the download command.
+     * Returns the session to stop and the frame count announced.
+     */
+    suspend fun startPlayback(handle: Int, fileType: Int, dir: Int, num: Int, sink: PlaybackSink): Pair<Int, Int> {
+        // TrailCam Go picks a random session in 10000..99999.
+        var session: Int
+        do {
+            session = Random.nextInt(10_000, 100_000)
+        } while (playbacks.putIfAbsent(session, sink) != null)
+        try {
+            val r = command(
+                handle,
+                JSONObject().put("cmdId", 769).put("fileType", fileType).put("dirNum", dir).put("mediaNum", num)
+                    .put("sessionNo", session),
+            )
+            val ret = r.optInt("startPbRet", -1)
+            if (ret != 0) throw IOException("camera refused to play $dir/$num ($ret)")
+            val frames = r.optInt("totalFrame")
+            AppLog.i(TAG, "playback $dir/$num session $session: $frames frames, ${r.optInt("totalTime")}ms")
+            return session to frames
+        } catch (e: Exception) {
+            playbacks.remove(session)
+            throw e
+        }
+    }
+
+    suspend fun stopPlayback(handle: Int, session: Int) {
+        playbacks.remove(session)
+        command(handle, JSONObject().put("cmdId", 770))
+    }
+
     private fun filesCommand(cmd: Int, list: String, fileType: Int, dir: Int, num: Int) = JSONObject()
         .put("cmdId", cmd)
         .put(list, JSONArray().put(JSONObject().put("fileType", fileType).put("dirNum", dir).put("mediaNum", num)))
@@ -262,6 +310,28 @@ internal object ArLink : ArLinkApi.Listener {
         if (data != null && len in 1..data.size) ch.trySend(Chunk(data.copyOf(len), index, total))
         // A single packet when total is 0, else the last index closes it.
         if (total <= 0 || index >= total - 1) ch.close()
+    }
+
+    override fun onPlaybackVideo(
+        handle: Int, data: ByteArray?, len: Int, codec: Int, ts: Long, seq: Int, frameType: Int, width: Int,
+        height: Int, session: Int, seekSeq: Int,
+    ) {
+        val sink = playbacks[session] ?: return
+        if (data == null || len <= 0 || len > data.size) return
+        sink.video(data, len, codec == 1, frameType == 1, width, height, ts)
+    }
+
+    override fun onPlaybackAudio(
+        handle: Int, data: ByteArray?, len: Int, codec: Int, ts: Long, seq: Int, session: Int, seekSeq: Int,
+    ) {
+        val sink = playbacks[session] ?: return
+        if (data == null || len <= 0 || len > data.size) return
+        sink.audio(data, len, ts)
+    }
+
+    override fun onPlaybackEnd(handle: Int, session: Int, seekSeq: Int) {
+        AppLog.i(TAG, "playback session $session ended")
+        playbacks[session]?.end()
     }
 
     fun resetFrameLog() {

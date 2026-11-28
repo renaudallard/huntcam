@@ -230,3 +230,30 @@ sleep command; disconnecting is `logOut` and unbinding.
 On the WT09: join about 23 s, login 0.7 s, `258` answers
 `{"errorMsg":"Success","result":0,"cmdId":258}`, then H.264 1280x720 at
 about 25 fps arrives in `OnVideo_RecvData` with codec 0.
+
+### Saving files
+
+Photos come through `1285` as one packet: a 2.9 MB WT09 photo in about
+1 s. For a video the camera acknowledges `1285` and sends nothing.
+TrailCam Go saves videos by playing them back and writing the frames
+into an MP4, and HuntCam does the same with MediaMuxer:
+
+1. `{"cmdId":769,"fileType":1,"dirNum":..,"mediaNum":..,"sessionNo":N}`
+   with a fresh random N in 10000..99999; the reply has `startPbRet` (0
+   is fine), `totalFrame` and `totalTime` (ms).
+2. `OnPBVideo_RecvData(handle, data, len, codec, ts, seq, frameType,
+   width, height, session, seekSeq)`: Annex B, codec 1 H.265 else H.264,
+   frameType 1 for keyframes, ts in ms. The parameter sets come in band
+   with keyframes. Frames starting `00 00 00 01 01` are dropped by the
+   app.
+3. `OnPBAudio_RecvData(handle, data, len, codec, ts, seq, session,
+   seekSeq)`: ADTS AAC LC, 16 kHz, mono.
+4. `OnPBEnd(handle, session, seekSeq)` closes the file, then `770`.
+
+Playback for saving is not paced: a 7.7 s WT09 clip (193 frames, H.264
+1280x720 with AAC) arrived in 1.2 s.
+
+Paging of `768`: a WT09 sends neither `hasMore` nor `totalCount`.
+TrailCam Go asks for no page after an empty one, else follows `hasMore`
+(boolean or 0/1), else `totalCount`, else asks again when the page came
+back full.

@@ -56,6 +56,15 @@ public final class ArLinkApi {
 
         void onDownload(int handle, String devId, int dirNum, int mediaNum, int mediaId, int len, byte[] data,
                         int total, int index);
+
+        /** A recorded video played back: codec 1 is H.265, frameType 1 a keyframe, ts in ms. */
+        void onPlaybackVideo(int handle, byte[] data, int len, int codec, long ts, int seq, int frameType, int width,
+                             int height, int session, int seekSeq);
+
+        /** ADTS AAC, ts in ms. */
+        void onPlaybackAudio(int handle, byte[] data, int len, int codec, long ts, int seq, int session, int seekSeq);
+
+        void onPlaybackEnd(int handle, int session, int seekSeq);
     }
 
     private static volatile Listener listener;
@@ -141,22 +150,29 @@ public final class ArLinkApi {
         if (l != null) l.onDownload(handle, devId, dirNum, mediaNum, mediaId, len, data, total, index);
     }
 
-    /* Audio, recorded playback and firmware update are not used yet. */
+    public static void OnPBVideo_RecvData(int handle, byte[] data, int len, int codec, long ts, int seq,
+                                          int frameType, int width, int height, int session, int seekSeq) {
+        Listener l = listener;
+        if (l != null) l.onPlaybackVideo(handle, data, len, codec, ts, seq, frameType, width, height, session, seekSeq);
+    }
+
+    public static void OnPBAudio_RecvData(int handle, byte[] data, int len, int codec, long ts, int seq, int session,
+                                          int seekSeq) {
+        Listener l = listener;
+        if (l != null) l.onPlaybackAudio(handle, data, len, codec, ts, seq, session, seekSeq);
+    }
+
+    public static void OnPBEnd(int handle, int session, int seekSeq) {
+        Listener l = listener;
+        if (l != null) l.onPlaybackEnd(handle, session, seekSeq);
+    }
+
+    /* Live audio, seeking and firmware update are not used yet. */
 
     public static void OnAudio_RecvData(int handle, byte[] data, int len, int a, long ts, int b) {
     }
 
-    public static void OnPBVideo_RecvData(int handle, byte[] data, int len, int a, long ts, int b, int c, int d,
-                                          int e, int f, int g) {
-    }
-
-    public static void OnPBAudio_RecvData(int handle, byte[] data, int len, int a, long ts, int b, int c, int d) {
-    }
-
-    public static void OnPBSeek(int handle, int pbSession, long ts, int seq) {
-    }
-
-    public static void OnPBEnd(int handle, int pbSession, int reason) {
+    public static void OnPBSeek(int handle, int session, long ts, int seekSeq) {
     }
 
     public static void OnOtaResult(int handle, int result) {
