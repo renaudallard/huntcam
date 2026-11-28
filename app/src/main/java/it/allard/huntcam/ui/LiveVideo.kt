@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
+import it.allard.huntcam.AppLog
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
@@ -44,7 +45,20 @@ import org.videolan.libvlc.util.VLCVideoLayout
 fun LiveVideo(url: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val vlc = remember { LibVLC(context) }
-    val player = remember { MediaPlayer(vlc) }
+    val player = remember {
+        MediaPlayer(vlc).apply {
+            setEventListener { e ->
+                when (e.type) {
+                    MediaPlayer.Event.Opening -> AppLog.i(TAG, "opening")
+                    MediaPlayer.Event.Playing -> AppLog.i(TAG, "playing")
+                    MediaPlayer.Event.Stopped -> AppLog.i(TAG, "stopped")
+                    MediaPlayer.Event.EndReached -> AppLog.w(TAG, "stream ended")
+                    MediaPlayer.Event.EncounteredError -> AppLog.e(TAG, "playback error")
+                    MediaPlayer.Event.Vout -> AppLog.i(TAG, "video outputs ${e.voutCount}")
+                }
+            }
+        }
+    }
     DisposableEffect(Unit) {
         onDispose {
             player.stop()
@@ -58,6 +72,7 @@ fun LiveVideo(url: String, modifier: Modifier = Modifier) {
         modifier = modifier,
     )
     DisposableEffect(url) {
+        AppLog.i(TAG, "play $url")
         val media = Media(vlc, url.toUri())
         media.setHWDecoderEnabled(true, false)
         media.addOption(":network-caching=300")
@@ -67,3 +82,5 @@ fun LiveVideo(url: String, modifier: Modifier = Modifier) {
         onDispose { player.stop() }
     }
 }
+
+private const val TAG = "live"

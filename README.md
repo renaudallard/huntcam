@@ -24,6 +24,20 @@ code follows what the vendor apps do (see `docs/`).
 
 Saved files go to `Pictures/HuntCam` and `Movies/HuntCam`.
 
+## Logs
+
+The app keeps a log of everything it does with cameras: every BLE
+device heard while scanning, the BLE exchange (Wi-Fi passphrases and
+access codes are starred out), the Wi-Fi join, each HTTP request and
+live view events. It is meant for field tests, read back over adb:
+
+```
+adb shell cat /sdcard/Android/data/it.allard.huntcam/files/huntcam.log
+```
+
+The debug build writes under `it.allard.huntcam.debug` instead. Past
+5 MB the log moves to `huntcam.log.1`, replacing the previous one.
+
 ## Permissions
 
 | Permission | Why |

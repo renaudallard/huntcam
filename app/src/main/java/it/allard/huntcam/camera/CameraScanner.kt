@@ -34,6 +34,8 @@ import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
+import androidx.core.util.size
+import it.allard.huntcam.AppLog
 import it.allard.huntcam.wildlife.Wildlife
 import it.allard.huntcam.wildlife.WildlifeCamera
 import kotlinx.coroutines.CoroutineScope
@@ -64,30 +66,58 @@ class CameraScanner(context: Context) {
     fun scan(): Flow<FoundCamera> = callbackFlow {
         val scanner = adapter?.takeIf { it.isEnabled }?.bluetoothLeScanner
             ?: throw IOException("Bluetooth is off")
+        // Every device is logged once per scan, so an unknown camera
+        // model can be recognized later from its advertisement.
+        val seen = HashSet<String>()
         val callback = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
-                val name = result.scanRecord?.deviceName ?: result.device.name ?: return
+                val name = result.scanRecord?.deviceName ?: result.device.name
                 val brand = when {
                     Wildlife.matches(name) -> Brand.WILDLIFE
-                    else -> return
+                    else -> null
                 }
-                trySend(FoundCamera(result.device, name, brand, result.rssi))
+                if (seen.add(result.device.address)) {
+                    AppLog.i(TAG, "${describe(result, name)} -> ${brand ?: "ignored"}")
+                }
+                if (name != null && brand != null) {
+                    trySend(FoundCamera(result.device, name, brand, result.rssi))
+                }
             }
 
             override fun onScanFailed(errorCode: Int) {
+                AppLog.e(TAG, "scan failed: $errorCode")
                 close(IOException("Bluetooth scan failed ($errorCode)"))
             }
         }
         val settings = ScanSettings.Builder()
             .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
             .build()
+        AppLog.i(TAG, "scan start")
         scanner.startScan(null, settings, callback)
         awaitClose {
+            AppLog.i(TAG, "scan stop, ${seen.size} devices heard")
             // Throws once Bluetooth has been switched off meanwhile.
             try {
                 scanner.stopScan(callback)
             } catch (_: IllegalStateException) {
             }
         }
+    }
+
+    private fun describe(r: ScanResult, name: String?): String {
+        val rec = r.scanRecord
+        val md = rec?.manufacturerSpecificData
+        val maker = (0 until (md?.size ?: 0)).joinToString(";") { i ->
+            "%04X=%s".format(md!!.keyAt(i), hex(md.valueAt(i)))
+        }
+        val data = rec?.serviceData?.entries?.joinToString(";") { (uuid, v) -> "$uuid=${hex(v)}" }
+        return "${r.device.address} rssi=${r.rssi} name=$name uuids=${rec?.serviceUuids} " +
+            "maker=[$maker] data=[${data.orEmpty()}]"
+    }
+
+    private fun hex(b: ByteArray?): String = b?.joinToString("") { "%02x".format(it) }.orEmpty()
+
+    private companion object {
+        const val TAG = "scan"
     }
 }

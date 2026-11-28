@@ -33,6 +33,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.wifi.WifiNetworkSpecifier
+import it.allard.huntcam.AppLog
 import kotlinx.coroutines.CompletableDeferred
 import java.io.IOException
 
@@ -46,6 +47,7 @@ class CameraWifi private constructor(
     private val callback: ConnectivityManager.NetworkCallback,
 ) {
     fun release() {
+        AppLog.i(TAG, "release")
         cm.bindProcessToNetwork(null)
         unregister(cm, callback)
     }
@@ -53,6 +55,7 @@ class CameraWifi private constructor(
     companion object {
         // The Wildlife app gives the system two minutes to find the camera.
         private const val JOIN_TIMEOUT_MS = 120_000
+        private const val TAG = "wifi"
 
         /** Join [ssid] and bind to it. [onLost] runs on a binder thread. */
         suspend fun join(
@@ -74,17 +77,21 @@ class CameraWifi private constructor(
             val available = CompletableDeferred<Network>()
             val callback = object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
+                    AppLog.i(TAG, "available $network")
                     available.complete(network)
                 }
 
                 override fun onUnavailable() {
+                    AppLog.w(TAG, "unavailable (not found, refused or timed out)")
                     available.completeExceptionally(IOException("camera Wi-Fi not found"))
                 }
 
                 override fun onLost(network: Network) {
+                    AppLog.w(TAG, "lost $network")
                     if (available.isCompleted) onLost()
                 }
             }
+            AppLog.i(TAG, "request '$ssid' passphrase ${AppLog.secret(passphrase)}")
             cm.requestNetwork(request, callback, JOIN_TIMEOUT_MS)
             val network = try {
                 available.await()
@@ -93,6 +100,7 @@ class CameraWifi private constructor(
                 throw e
             }
             if (!cm.bindProcessToNetwork(network)) {
+                AppLog.e(TAG, "bind to $network failed")
                 unregister(cm, callback)
                 throw IOException("could not bind to camera Wi-Fi")
             }

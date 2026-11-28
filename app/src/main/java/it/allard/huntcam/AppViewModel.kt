@@ -102,6 +102,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
             } catch (e: IOException) {
+                AppLog.w(TAG, "scan: $e")
                 _message.value = e.message
             } finally {
                 _scanning.value = false
@@ -114,6 +115,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun connect(found: FoundCamera) {
+        AppLog.i(TAG, "connect ${found.brand} ${found.name} ${found.device.address} rssi ${found.rssi}")
         stopScan()
         val cam = found.open(getApplication(), viewModelScope)
         _camera.value = cam
@@ -136,6 +138,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Leave the camera: power its Wi-Fi down when connected, then forget it. */
     fun leave() {
         val cam = _camera.value ?: return
+        AppLog.i(TAG, "leave ${cam.name} while ${cam.state.value}")
         connectJob?.cancel()
         viewModelScope.launch {
             cam.disconnect()
@@ -144,7 +147,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setMode(mode: CaptureMode) = command {
-        if (it.setMode(mode)) _mode.value = mode else fail(R.string.err_mode)
+        val ok = it.setMode(mode)
+        AppLog.i(TAG, "mode $mode: ${if (ok) "ok" else "refused"}")
+        if (ok) _mode.value = mode else fail(R.string.err_mode)
     }
 
     fun shutter() {
@@ -153,15 +158,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             viewModelScope.launch {
                 val ok = try {
                     cam.takePhoto()
-                } catch (_: IOException) {
+                } catch (e: IOException) {
+                    AppLog.w(TAG, "photo", e)
                     false
                 }
+                AppLog.i(TAG, "photo: ${if (ok) "ok" else "failed"}")
                 if (!ok) fail(R.string.err_photo)
             }
         } else {
             val on = !_recording.value
             command {
-                if (it.setRecording(on)) _recording.value = on else fail(R.string.err_record)
+                val ok = it.setRecording(on)
+                AppLog.i(TAG, "record $on: ${if (ok) "ok" else "refused"}")
+                if (ok) _recording.value = on else fail(R.string.err_record)
             }
         }
     }
@@ -208,15 +217,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 save(cam, file)
+                AppLog.i(TAG, "saved ${file.name}")
                 _message.value = getApplication<Application>().getString(R.string.saved, file.name)
-            } catch (_: IOException) {
+            } catch (e: IOException) {
+                AppLog.w(TAG, "save ${file.name}", e)
                 fail(R.string.err_download)
             }
         }
     }
 
     fun delete(file: MediaFile) = command {
-        if (it.delete(file)) {
+        val ok = it.delete(file)
+        AppLog.i(TAG, "delete ${file.name}: ${if (ok) "ok" else "refused"}")
+        if (ok) {
             _media.update { list -> list?.filterNot { f -> f.id == file.id } }
         } else {
             fail(R.string.err_delete)
@@ -235,7 +248,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _busy.value = true
             try {
                 block(cam)
-            } catch (_: IOException) {
+            } catch (e: IOException) {
+                AppLog.w(TAG, "command failed", e)
                 fail(R.string.err_camera)
             } finally {
                 _busy.value = false
@@ -283,6 +297,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val SCAN_MS = 40_000L
+        const val TAG = "ui"
         const val THUMB_PX = 320
 
         fun mimeOf(name: String, photo: Boolean): String = when (name.substringAfterLast('.').lowercase()) {

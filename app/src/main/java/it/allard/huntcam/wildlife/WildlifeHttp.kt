@@ -27,6 +27,7 @@
 
 package it.allard.huntcam.wildlife
 
+import it.allard.huntcam.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -44,7 +45,9 @@ internal class WildlifeHttp(@Volatile var host: String) {
         val q = StringBuilder("/?custom=1&cmd=").append(cmd)
         if (par != null) q.append("&par=").append(par)
         if (str != null) q.append("&str=").append(str)
-        return String(fetch(q.toString()), Charsets.UTF_8)
+        val reply = String(fetch(q.toString()), Charsets.UTF_8)
+        AppLog.i(TAG, "cmd $cmd -> ${reply.replace(Regex("\\s+"), " ").take(400)}")
+        return reply
     }
 
     /** True when the camera answered [cmd] with status 0. */
@@ -61,6 +64,7 @@ internal class WildlifeHttp(@Volatile var host: String) {
     suspend fun stream(path: String, out: OutputStream, limit: Int = 0): Unit = withContext(Dispatchers.IO) {
         // Paths are sent as the camera's app sends them, backslashes included.
         val c = URL("http://$host$path").openConnection() as HttpURLConnection
+        val start = System.nanoTime()
         try {
             c.connectTimeout = TIMEOUT_MS
             c.readTimeout = TIMEOUT_MS
@@ -72,13 +76,17 @@ internal class WildlifeHttp(@Volatile var host: String) {
             if (code != HttpURLConnection.HTTP_OK && !(limit > 0 && code == HttpURLConnection.HTTP_PARTIAL)) {
                 throw IOException("HTTP $code for $path")
             }
-            c.inputStream.use { if (limit > 0) copyAtMost(it, out, limit) else it.copyTo(out) }
+            val n = c.inputStream.use { if (limit > 0) copyAtMost(it, out, limit) else it.copyTo(out) }
+            AppLog.i(TAG, "GET $path -> $code ${n}B in ${(System.nanoTime() - start) / 1_000_000}ms")
+        } catch (e: IOException) {
+            AppLog.w(TAG, "GET $path failed after ${(System.nanoTime() - start) / 1_000_000}ms: $e")
+            throw e
         } finally {
             c.disconnect()
         }
     }
 
-    private fun copyAtMost(input: InputStream, out: OutputStream, limit: Int) {
+    private fun copyAtMost(input: InputStream, out: OutputStream, limit: Int): Long {
         val buf = ByteArray(8192)
         var left = limit
         while (left > 0) {
@@ -87,9 +95,11 @@ internal class WildlifeHttp(@Volatile var host: String) {
             out.write(buf, 0, n)
             left -= n
         }
+        return (limit - left).toLong()
     }
 
     private companion object {
         const val TIMEOUT_MS = 5_000
+        const val TAG = "http"
     }
 }

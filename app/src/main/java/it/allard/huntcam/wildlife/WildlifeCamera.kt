@@ -30,6 +30,7 @@ package it.allard.huntcam.wildlife
 import android.bluetooth.BluetoothDevice
 import android.content.Context
 import androidx.core.content.edit
+import it.allard.huntcam.AppLog
 import it.allard.huntcam.camera.Camera
 import it.allard.huntcam.camera.CameraInfo
 import it.allard.huntcam.camera.CameraState
@@ -102,16 +103,16 @@ class WildlifeCamera(
         try {
             val creds = wake()
             checkCode(creds.code)
-            _state.value = CameraState.Connecting(Step.WAKING)
+            set(CameraState.Connecting(Step.WAKING))
             delay(creds.delayMs)
 
-            _state.value = CameraState.Connecting(Step.WIFI)
+            set(CameraState.Connecting(Step.WIFI))
             http.host = creds.host
             wifi = CameraWifi.join(context, creds.ssid, creds.passphrase, ::onLinkLost)
             delay(500)
 
-            _state.value = CameraState.Connecting(Step.SYNC)
-            _state.value = CameraState.Connected(sync())
+            set(CameraState.Connecting(Step.SYNC))
+            set(CameraState.Connected(sync()))
             heartbeat = scope.launch {
                 while (isActive) {
                     delay(HEARTBEAT_MS)
@@ -121,21 +122,29 @@ class WildlifeCamera(
                     }
                 }
             }
-        } catch (_: TimeoutCancellationException) {
+        } catch (e: TimeoutCancellationException) {
+            AppLog.e(TAG, "timed out", e)
             close()
-            _state.value = CameraState.Failed("camera did not answer in time")
+            set(CameraState.Failed("camera did not answer in time"))
         } catch (e: CancellationException) {
+            AppLog.i(TAG, "connect cancelled")
             close()
             throw e
         } catch (e: Exception) {
+            AppLog.e(TAG, "connect failed", e)
             close()
-            _state.value = CameraState.Failed(e.message ?: e.toString())
+            set(CameraState.Failed(e.message ?: e.toString()))
         }
+    }
+
+    private fun set(s: CameraState) {
+        AppLog.i(TAG, "$name: $s")
+        _state.value = s
     }
 
     /* BLE part: read the firmware version, then collect what the camera pushes. */
     private suspend fun wake(): Credentials {
-        _state.value = CameraState.Connecting(Step.BLUETOOTH)
+        set(CameraState.Connecting(Step.BLUETOOTH))
         val ble = WildlifeBle(context, device)
         try {
             ble.connect()
@@ -152,6 +161,7 @@ class WildlifeCamera(
                     Wildlife.LEGACY_WAKE_MS,
                 )
             }
+            AppLog.i(TAG, "parsed $version")
             if (version.batteryLow) throw IOException("camera battery too low")
             ble.enableNotify()
             val hs = Handshake(version)
@@ -161,13 +171,20 @@ class WildlifeCamera(
                         when (step) {
                             is Handshake.Step.Ack -> ble.write(step.command)
                             is Handshake.Step.Fail -> throw IOException(step.reason)
-                            is Handshake.Step.Ready -> return@withTimeout Credentials(
-                                hs.ssid,
-                                hs.passphrase,
-                                hs.host,
-                                hs.code,
-                                step.delayMs,
-                            )
+                            is Handshake.Step.Ready -> {
+                                AppLog.i(
+                                    TAG,
+                                    "credentials ssid '${hs.ssid}' passphrase ${AppLog.secret(hs.passphrase)} " +
+                                        "host ${hs.host} code ${AppLog.secret(hs.code)} join in ${step.delayMs}ms",
+                                )
+                                return@withTimeout Credentials(
+                                    hs.ssid,
+                                    hs.passphrase,
+                                    hs.host,
+                                    hs.code,
+                                    step.delayMs,
+                                )
+                            }
                         }
                     }
                 }
@@ -190,7 +207,7 @@ class WildlifeCamera(
         if (code.equals(codes.getString(key, null), ignoreCase = true)) return
         val answer = CompletableDeferred<String>()
         codeAnswer = answer
-        _state.value = CameraState.NeedCode
+        set(CameraState.NeedCode)
         val typed = answer.await()
         codeAnswer = null
         if (!typed.equals(code, ignoreCase = true)) throw IOException("wrong access code")
@@ -210,6 +227,7 @@ class WildlifeCamera(
         val fallback = "http://${http.host}:${Wildlife.LIVE_PORT}"
         liveVideo = s.getOrNull(5)?.takeIf { it.isNotBlank() } ?: fallback
         livePhoto = s.getOrNull(6)?.takeIf { it.isNotBlank() } ?: fallback
+        AppLog.i(TAG, "info $s, live video $liveVideo photo $livePhoto")
 
         val now = LocalDateTime.now()
         http.ok("3005", str = now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd")))
@@ -231,10 +249,11 @@ class WildlifeCamera(
     }
 
     private fun onLinkLost() {
+        AppLog.w(TAG, "camera Wi-Fi lost while ${_state.value}")
         scope.launch {
             if (_state.value is CameraState.Connected) {
                 close()
-                _state.value = CameraState.Failed("camera Wi-Fi lost")
+                set(CameraState.Failed("camera Wi-Fi lost"))
             }
         }
     }
@@ -253,7 +272,7 @@ class WildlifeCamera(
             }
         }
         close()
-        _state.value = CameraState.Disconnected
+        set(CameraState.Disconnected)
     }
 
     override fun close() {
@@ -281,6 +300,7 @@ class WildlifeCamera(
         val listed = ref?.time
         val shot = ref?.let { captureTime(it) }
         val shift = if (listed != null && shot != null) listingShift(listed, shot) else Duration.ZERO
+        AppLog.i(TAG, "${files.size} files, reference ${ref?.name} listed $listed shot $shot, shift $shift")
         return files.map { it.copy(time = it.time?.plus(shift)) }.sortedByDescending { epoch(it.time) }
     }
 
@@ -298,7 +318,7 @@ class WildlifeCamera(
     override suspend fun captureTime(file: MediaFile): LocalDateTime? {
         if (file.kind != MediaKind.PHOTO) return null
         return try {
-            exifTime(http.fetch(file.id, EXIF_HEAD_BYTES))
+            exifTime(http.fetch(file.id, EXIF_HEAD_BYTES)).also { AppLog.i(TAG, "${file.name} shot $it") }
         } catch (_: IOException) {
             null
         }
@@ -314,5 +334,6 @@ class WildlifeCamera(
         const val MODE_PLAYBACK = 2
         const val HEARTBEAT_MS = 20_000L
         const val HANDSHAKE_TIMEOUT_MS = 40_000L
+        const val TAG = "wildlife"
     }
 }
