@@ -104,4 +104,16 @@ class TrailCamTest {
         assertEquals(WakeReply.Refused("camera sent no Wi-Fi details"), wakeReply("""{"ret":0,"ssid":"x"}""".toByteArray()))
         assertEquals(WakeReply.Refused("unreadable camera answer"), wakeReply("nope".toByteArray()))
     }
+
+    @Test
+    fun flagsAsBooleanOrNumber() {
+        val o = org.json.JSONObject("""{"a":true,"b":false,"c":1,"d":0,"e":2,"f":"true"}""")
+        assertTrue(jsonFlag(o, "a"))
+        assertFalse(jsonFlag(o, "b"))
+        assertTrue(jsonFlag(o, "c"))
+        assertFalse(jsonFlag(o, "d"))
+        assertFalse(jsonFlag(o, "e"))
+        assertFalse(jsonFlag(o, "f"))
+        assertFalse(jsonFlag(o, "missing"))
+    }
 }

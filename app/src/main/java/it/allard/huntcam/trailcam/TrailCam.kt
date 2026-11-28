@@ -136,3 +136,10 @@ internal fun wakeReply(body: ByteArray): WakeReply {
     if (ssid.isEmpty() || bssid.isEmpty() || pwd.isEmpty()) return WakeReply.Refused("camera sent no Wi-Fi details")
     return WakeReply.Wifi(ssid, bssid, pwd)
 }
+
+/** A JSON flag the camera sends as true/false or as 1/0, like TrailCam Go reads it. */
+internal fun jsonFlag(o: JSONObject, key: String): Boolean = when (val v = o.opt(key)) {
+    is Boolean -> v
+    is Number -> v.toLong() == 1L
+    else -> false
+}

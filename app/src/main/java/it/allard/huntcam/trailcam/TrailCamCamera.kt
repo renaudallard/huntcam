@@ -193,7 +193,9 @@ class TrailCamCamera(
             if (ret != 0) throw IOException("media list refused ($ret)")
             val list = r.optJSONArray("mediaFiles") ?: break
             for (i in 0 until list.length()) mediaFile(list.getJSONObject(i))?.let(files::add)
-            if (!r.optBoolean("hasMore", false) || list.length() == 0) break
+            val more = jsonFlag(r, "hasMore")
+            AppLog.i(TAG, "page $page: ${list.length()} files, hasMore ${r.opt("hasMore")}, total ${r.opt("totalCount")}")
+            if (!more || list.length() == 0) break
             page++
         }
         AppLog.i(TAG, "${files.size} files")
