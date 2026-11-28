@@ -34,7 +34,7 @@ import it.allard.huntcam.camera.FrameSink
 import it.allard.huntcam.camera.VideoFrame
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -46,7 +46,8 @@ import java.util.concurrent.atomic.AtomicInteger
 /**
  * Coroutine face of libArLink: login, JSON commands matched to their
  * replies by sequence number, thumbnails, downloads and live frames. The
- * library is process wide, so this is a singleton.
+ * library is process wide, so this is a singleton. A camera that does not
+ * answer in time is an IOException, never a silent cancellation.
  */
 internal object ArLink : ArLinkApi.Listener {
     private const val TAG = "arlink"
@@ -96,7 +97,8 @@ internal object ArLink : ArLinkApi.Listener {
             val handle = lib.logIn(uid, pwd, s, connType, local, timeoutS, a, b)
             AppLog.i(TAG, "logIn $uid pwd ${AppLog.secret(pwd)} type $connType seq $s -> handle $handle")
             if (handle < 0) throw IOException("login refused ($handle)")
-            val err = withTimeout((timeoutS + 5) * 1000L) { result.await() }
+            val err = withTimeoutOrNull((timeoutS + 5) * 1000L) { result.await() }
+                ?: throw IOException("camera did not answer the login")
             if (err == -2) throw IOException("wrong camera password")
             if (err != 0) throw IOException("login failed ($err)")
             return handle
@@ -120,7 +122,8 @@ internal object ArLink : ArLinkApi.Listener {
             val rc = lib.sendCommand(handle, text, text.length, s)
             AppLog.i(TAG, "send seq $s rc $rc: $text")
             if (rc < 0) throw IOException("send failed ($rc)")
-            val answer = withTimeout(timeoutMs) { reply.await() }
+            val answer = withTimeoutOrNull(timeoutMs) { reply.await() }
+                ?: throw IOException("camera did not answer command ${json.optInt("cmdId")}")
             AppLog.i(TAG, "reply seq $s: ${answer.take(600)}")
             return JSONObject(answer)
         } finally {
@@ -135,7 +138,8 @@ internal object ArLink : ArLinkApi.Listener {
         thumbs[key] = data
         try {
             command(handle, filesCommand(772, "thumbnailReqs", fileType, dir, num))
-            return withTimeout(COMMAND_TIMEOUT_MS) { data.await() }
+            return withTimeoutOrNull(COMMAND_TIMEOUT_MS) { data.await() }
+                ?: throw IOException("camera sent no thumbnail for $dir/$num")
         } finally {
             thumbs.remove(key)
         }
@@ -151,7 +155,9 @@ internal object ArLink : ArLinkApi.Listener {
             var bytes = 0L
             // Each chunk must arrive within the command timeout.
             while (true) {
-                val chunk = withTimeout(COMMAND_TIMEOUT_MS) { chunks.receiveCatching() }.getOrNull() ?: break
+                val next = withTimeoutOrNull(COMMAND_TIMEOUT_MS) { chunks.receiveCatching() }
+                    ?: throw IOException("download of $dir/$num stalled")
+                val chunk = next.getOrNull() ?: break
                 out.write(chunk)
                 bytes += chunk.size
             }
