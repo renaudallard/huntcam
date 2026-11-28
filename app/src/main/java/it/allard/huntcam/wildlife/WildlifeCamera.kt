@@ -38,6 +38,7 @@ import it.allard.huntcam.camera.CameraState.Step
 import it.allard.huntcam.camera.CameraWifi
 import it.allard.huntcam.camera.CaptureMode
 import it.allard.huntcam.camera.EXIF_HEAD_BYTES
+import it.allard.huntcam.camera.GattLink
 import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
 import it.allard.huntcam.camera.exifTime
@@ -145,14 +146,15 @@ class WildlifeCamera(
     /* BLE part: read the firmware version, then collect what the camera pushes. */
     private suspend fun wake(): Credentials {
         set(CameraState.Connecting(Step.BLUETOOTH))
-        val ble = WildlifeBle(context, device)
+        val ble = GattLink(context, device, Wildlife.SERVICE, Wildlife.NOTIFY, Wildlife.WRITE)
         try {
             ble.connect()
-            firmware = ble.readVersion()
+            firmware = String(ble.read(Wildlife.VERSION), Charsets.ISO_8859_1).trim()
+            AppLog.i(TAG, "version '$firmware'")
             val version = parseVersion(firmware)
             chip = version.chip
             if (version.legacy) {
-                ble.write(Wildlife.CMD_WAKE)
+                send(ble, Wildlife.CMD_WAKE)
                 return Credentials(
                     Wildlife.LEGACY_SSID,
                     Wildlife.LEGACY_PASSPHRASE,
@@ -166,10 +168,12 @@ class WildlifeCamera(
             ble.enableNotify()
             val hs = Handshake(version)
             return withTimeout(HANDSHAKE_TIMEOUT_MS) {
-                for (push in ble.pushes) {
+                for (raw in ble.notifications) {
+                    val push = decodePush(raw)
+                    AppLog.i(TAG, "push ${raw.size}B: ${loggable(push.text)}" + (push.host?.let { " host $it" } ?: ""))
                     for (step in hs.onPush(push)) {
                         when (step) {
-                            is Handshake.Step.Ack -> ble.write(step.command)
+                            is Handshake.Step.Ack -> send(ble, step.command)
                             is Handshake.Step.Fail -> throw IOException(step.reason)
                             is Handshake.Step.Ready -> {
                                 AppLog.i(
@@ -194,6 +198,12 @@ class WildlifeCamera(
             // The camera's app also drops BLE before joining the Wi-Fi.
             ble.close()
         }
+    }
+
+    /** An ASCII command on FFE9. */
+    private suspend fun send(ble: GattLink, command: String) {
+        AppLog.i(TAG, "write $command")
+        ble.write(command.toByteArray(Charsets.ISO_8859_1))
     }
 
     /*

@@ -25,7 +25,7 @@
  * THE POSSIBILITY OF SUCH DAMAGES.
  */
 
-package it.allard.huntcam.wildlife
+package it.allard.huntcam.camera
 
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
@@ -49,12 +49,20 @@ import java.io.IOException
 import java.util.UUID
 
 /**
- * GATT session with one camera. Android allows one outstanding GATT
- * request per connection, so requests are serialized and each waits for
- * its callback. Callers must hold BLUETOOTH_CONNECT.
+ * GATT session with one camera on one service: a notify characteristic
+ * and a write characteristic. Android allows one outstanding GATT request
+ * per connection, so requests are serialized and each waits for its
+ * callback. Payloads are not logged here, the drivers know which hold
+ * secrets. Callers must hold BLUETOOTH_CONNECT.
  */
 @SuppressLint("MissingPermission")
-internal class WildlifeBle(private val context: Context, private val device: BluetoothDevice) {
+class GattLink(
+    private val context: Context,
+    private val device: BluetoothDevice,
+    private val service: UUID,
+    private val notify: UUID,
+    private val write: UUID,
+) {
     private val connected = CompletableDeferred<Unit>()
     private val ops = Mutex()
 
@@ -67,10 +75,10 @@ internal class WildlifeBle(private val context: Context, private val device: Blu
     @Volatile
     private var dropped = false
 
-    private val _pushes = Channel<Push>(Channel.UNLIMITED)
+    private val _notifications = Channel<ByteArray>(Channel.UNLIMITED)
 
-    /** Notifications from FFEB. Closed with an error when the link drops. */
-    val pushes: ReceiveChannel<Push> get() = _pushes
+    /** Values of the notify characteristic. Closed with an error when the link drops. */
+    val notifications: ReceiveChannel<ByteArray> get() = _notifications
 
     private val callback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
@@ -88,10 +96,10 @@ internal class WildlifeBle(private val context: Context, private val device: Blu
             AppLog.i(TAG, "services status $status: " + g.services.joinToString { svc ->
                 "${svc.uuid}[${svc.characteristics.joinToString(" ") { "${it.uuid}" }}]"
             })
-            if (status == BluetoothGatt.GATT_SUCCESS && g.getService(Wildlife.SERVICE) != null) {
+            if (status == BluetoothGatt.GATT_SUCCESS && g.getService(service) != null) {
                 connected.complete(Unit)
             } else {
-                drop("not a Wildlife camera")
+                drop("camera has no service $service")
             }
         }
 
@@ -114,20 +122,14 @@ internal class WildlifeBle(private val context: Context, private val device: Blu
             finish(status, ByteArray(0))
 
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
-            if (c.uuid == Wildlife.NOTIFY) push(value)
+            if (c.uuid == notify) _notifications.trySend(value)
         }
 
         @Deprecated("Used below API 33")
         @Suppress("DEPRECATION")
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
-            if (c.uuid == Wildlife.NOTIFY) push(c.value ?: ByteArray(0))
+            if (c.uuid == notify) _notifications.trySend(c.value ?: ByteArray(0))
         }
-    }
-
-    private fun push(value: ByteArray) {
-        val p = decodePush(value)
-        AppLog.i(TAG, "push ${value.size}B: ${loggable(p.text)}" + (p.host?.let { " host $it" } ?: ""))
-        _pushes.trySend(p)
     }
 
     private fun finish(status: Int, value: ByteArray) {
@@ -145,7 +147,7 @@ internal class WildlifeBle(private val context: Context, private val device: Blu
         val e = IOException(reason)
         connected.completeExceptionally(e)
         pending?.completeExceptionally(e)
-        _pushes.close(e)
+        _notifications.close(e)
     }
 
     suspend fun connect() {
@@ -153,22 +155,21 @@ internal class WildlifeBle(private val context: Context, private val device: Blu
         gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
             ?: throw IOException("could not open Bluetooth link")
         withTimeout(CONNECT_TIMEOUT_MS) { connected.await() }
-        // The camera's own app gives the link this long to settle.
+        // The Wildlife app gives the link this long to settle.
         delay(200)
     }
 
-    suspend fun readVersion(): String {
-        val c = characteristic(Wildlife.VERSION)
-        val v = String(request { it.readCharacteristic(c) }, Charsets.ISO_8859_1).trim()
-        AppLog.i(TAG, "version '$v'")
-        return v
+    suspend fun read(uuid: UUID): ByteArray {
+        val c = characteristic(uuid)
+        return request { it.readCharacteristic(c) }
     }
 
     suspend fun enableNotify() {
-        val c = characteristic(Wildlife.NOTIFY)
+        val c = characteristic(notify)
         val g = gatt ?: throw IOException("not connected")
         if (!g.setCharacteristicNotification(c, true)) throw IOException("notify refused")
-        val d = c.getDescriptor(Wildlife.CCCD) ?: throw IOException("no notify descriptor")
+        // TrailCam Go never writes the descriptor and its cameras notify anyway.
+        val d = c.getDescriptor(CCCD) ?: return AppLog.i(TAG, "no notify descriptor on $notify")
         val on = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
         request {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -179,16 +180,15 @@ internal class WildlifeBle(private val context: Context, private val device: Blu
         }
     }
 
-    /** Send an ASCII command on FFE9. */
-    suspend fun write(command: String) {
-        val c = characteristic(Wildlife.WRITE)
-        val bytes = command.toByteArray(Charsets.ISO_8859_1)
-        AppLog.i(TAG, "write $command")
+    /** Write [bytes]; [type] defaults to what the characteristic declares. */
+    suspend fun write(bytes: ByteArray, type: Int? = null) {
+        val c = characteristic(write)
+        val t = type ?: c.writeType
         request {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                it.writeCharacteristic(c, bytes, c.writeType) == BluetoothStatusCodes.SUCCESS
+                it.writeCharacteristic(c, bytes, t) == BluetoothStatusCodes.SUCCESS
             } else {
-                legacyWrite(it, c, bytes)
+                legacyWrite(it, c, bytes, t)
             }
         }
     }
@@ -200,8 +200,9 @@ internal class WildlifeBle(private val context: Context, private val device: Blu
     }
 
     @Suppress("DEPRECATION")
-    private fun legacyWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, v: ByteArray): Boolean {
+    private fun legacyWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, v: ByteArray, type: Int): Boolean {
         c.value = v
+        c.writeType = type
         return g.writeCharacteristic(c)
     }
 
@@ -215,7 +216,7 @@ internal class WildlifeBle(private val context: Context, private val device: Blu
     }
 
     private fun characteristic(uuid: UUID): BluetoothGattCharacteristic =
-        gatt?.getService(Wildlife.SERVICE)?.getCharacteristic(uuid)
+        gatt?.getService(service)?.getCharacteristic(uuid)
             ?: throw IOException("characteristic $uuid missing")
 
     private suspend fun request(start: (BluetoothGatt) -> Boolean): ByteArray = ops.withLock {
@@ -231,12 +232,9 @@ internal class WildlifeBle(private val context: Context, private val device: Blu
     }
 
     private companion object {
+        val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
         const val CONNECT_TIMEOUT_MS = 20_000L
         const val OP_TIMEOUT_MS = 5_000L
         const val TAG = "ble"
-
-        /** The passphrase and access code pushes, with the secrets hidden. */
-        fun loggable(text: String): String =
-            if (text.startsWith("[PD]")) "[PD]" + AppLog.secret(text.substring(4)) else text
     }
 }

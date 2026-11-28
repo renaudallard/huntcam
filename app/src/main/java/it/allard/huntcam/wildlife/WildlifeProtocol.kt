@@ -27,6 +27,7 @@
 
 package it.allard.huntcam.wildlife
 
+import it.allard.huntcam.AppLog
 import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
 import java.time.Duration
@@ -45,7 +46,6 @@ internal object Wildlife {
     val WRITE: UUID = UUID.fromString("0000ffe9-0000-1000-8000-00805f9b34fb")
     val VERSION: UUID = UUID.fromString("0000ffea-0000-1000-8000-00805f9b34fb")
     val NOTIFY: UUID = UUID.fromString("0000ffeb-0000-1000-8000-00805f9b34fb")
-    val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 
     const val DEFAULT_HOST = "192.168.8.120"
     const val LIVE_PORT = 8192
@@ -120,6 +120,10 @@ internal fun decodePush(v: ByteArray): Push {
     val text = v.filter { it != 0.toByte() }.toByteArray()
     return Push(String(text, Charsets.ISO_8859_1), null)
 }
+
+/** A push as it may be logged: the passphrase and access code starred out. */
+internal fun loggable(text: String): String =
+    if (text.startsWith("[PD]")) "[PD]" + AppLog.secret(text.substring(4)) else text
 
 /**
  * Collects the Wi-Fi credentials the camera pushes once notifications are
