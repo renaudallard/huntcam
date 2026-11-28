@@ -65,7 +65,7 @@ Novatek style XML:
 | 3001 | mode, `par` 0 photo, 1 video, 2 playback/menu |
 | 3005 | set date, `str` `YYYY-MM-DD` |
 | 3006 | set time, `str` `HH:MM:SS` |
-| 3012 | device info, `<String>` list: MCU, project, build/version, OTG, video live URL, photo live URL |
+| 3012 | device info, `<String>` list: MCU, project, unknown, build date, OTG, video live URL, photo live URL. The app files the third and fourth crosswise; a WT03S sends `RD7010PRO_01` and `Apr 25 2026, 17:51:47` as second and fourth. |
 | 3014 | status list |
 | 3016 | heartbeat, status is the current mode (the app sends it every 20 s) |
 | 3031 | settings menu |

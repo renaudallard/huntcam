@@ -80,7 +80,9 @@ class WildlifeCamera(
     private var liveVideo = ""
     private var livePhoto = ""
 
-    // From the BLE version string, decides which folders hold media.
+    // From the BLE version string: shown as the firmware, and the chip
+    // decides which folders hold media.
+    private var firmware = ""
     private var chip = "675"
 
     private class Credentials(
@@ -132,7 +134,8 @@ class WildlifeCamera(
         val ble = WildlifeBle(context, device)
         try {
             ble.connect()
-            val version = parseVersion(ble.readVersion())
+            firmware = ble.readVersion()
+            val version = parseVersion(firmware)
             chip = version.chip
             if (version.legacy) {
                 ble.write(Wildlife.CMD_WAKE)
@@ -195,9 +198,9 @@ class WildlifeCamera(
 
     /* HTTP part: what the camera's app does right after joining. */
     private suspend fun sync(): CameraInfo {
-        // String0 MCU, String1 project, String2 and String3 build and version
-        // (the app reads them crosswise), String4 OTG, String5 and String6 the
-        // live URLs for video and photo mode.
+        // String0 MCU, String1 project, String3 the firmware build date (a
+        // WT03S sends "Apr 25 2026, 17:51:47"), String4 OTG, String5 and
+        // String6 the live URLs for video and photo mode.
         val s = stringsOf(http.command("3012"))
         val fallback = "http://${http.host}:${Wildlife.LIVE_PORT}"
         liveVideo = s.getOrNull(5)?.takeIf { it.isNotBlank() } ?: fallback
@@ -217,7 +220,7 @@ class WildlifeCamera(
         setMode(mode)
         return CameraInfo(
             model = s.getOrNull(1).orEmpty(),
-            firmware = s.getOrNull(3).orEmpty(),
+            firmware = firmware,
             mode = mode,
         )
     }
