@@ -74,7 +74,8 @@ internal class TrailCamBle(private val context: Context, private val device: Blu
                 AppLog.i(
                     TAG,
                     when (r) {
-                        is WakeReply.Wifi -> "access point '${r.ssid}' bssid ${r.bssid} passphrase ${AppLog.secret(r.passphrase)}"
+                        is WakeReply.Wifi ->
+                            "access point '${r.ssid}' bssid ${r.bssid} passphrase ${AppLog.secret(r.passphrase)}"
                         is WakeReply.Refused -> "refused: ${r.reason}"
                     },
                 )

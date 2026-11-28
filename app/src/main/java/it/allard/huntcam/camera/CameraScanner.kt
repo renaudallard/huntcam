@@ -76,10 +76,10 @@ class CameraScanner(context: Context) {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
                 val rec = result.scanRecord
                 val name = rec?.deviceName ?: result.device.name
+                val services = rec?.serviceUuids?.map { it.uuid }
                 val brand = when {
                     Wildlife.matches(name) -> Brand.WILDLIFE
-                    TrailCam.matches(rec?.serviceUuids?.map { it.uuid }, rec?.getManufacturerSpecificData(TrailCam.MAKER)) ->
-                        Brand.TRAILCAM
+                    TrailCam.matches(services, rec?.getManufacturerSpecificData(TrailCam.MAKER)) -> Brand.TRAILCAM
                     else -> null
                 }
                 if (seen.add(result.device.address)) {

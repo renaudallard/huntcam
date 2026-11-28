@@ -87,7 +87,8 @@ object ArLinkLibrary {
             s.reset()
             when {
                 n == 4 && magic.contentEquals(ELF) -> save(context, s, uri.toString())
-                n == 4 && magic[0] == 'P'.code.toByte() && magic[1] == 'K'.code.toByte() -> fromZip(context, s, uri.toString())
+                n == 4 && magic[0] == 'P'.code.toByte() && magic[1] == 'K'.code.toByte() ->
+                    fromZip(context, s, uri.toString())
                 else -> false.also { AppLog.w(TAG, "$uri is neither an APK nor a library") }
             }
         }

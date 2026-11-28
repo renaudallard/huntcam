@@ -48,7 +48,8 @@ public final class ArLinkApi {
 
         void onDisconnected(int handle);
 
-        void onVideo(int handle, byte[] data, int len, int codec, long ts, int seq, int keyFrame, int width, int height);
+        void onVideo(int handle, byte[] data, int len, int codec, long ts, int seq, int keyFrame, int width,
+                     int height);
 
         /** [data] is a fixed size buffer; the image is its first [size] bytes. */
         void onThumbnail(int handle, String devId, int dirNum, int mediaNum, int mediaId, int size, byte[] data);

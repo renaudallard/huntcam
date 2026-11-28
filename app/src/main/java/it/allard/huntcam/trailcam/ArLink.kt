@@ -37,6 +37,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -99,7 +100,8 @@ internal object ArLink : ArLinkApi.Listener {
         try {
             // The camera's clock is set from the phone's local time.
             val c = Calendar.getInstance()
-            val local = ((System.currentTimeMillis() + c.get(Calendar.ZONE_OFFSET) + c.get(Calendar.DST_OFFSET)) / 1000).toInt()
+            val offset = c.get(Calendar.ZONE_OFFSET) + c.get(Calendar.DST_OFFSET)
+            val local = ((System.currentTimeMillis() + offset) / 1000).toInt()
             val handle = lib.logIn(uid, pwd, s, connType, local, timeoutS, a, b)
             AppLog.i(TAG, "logIn $uid pwd ${AppLog.secret(pwd)} type $connType seq $s -> handle $handle")
             if (handle < 0) throw IOException("login refused ($handle)")
@@ -200,7 +202,7 @@ internal object ArLink : ArLinkApi.Listener {
 
     private fun filesCommand(cmd: Int, list: String, fileType: Int, dir: Int, num: Int) = JSONObject()
         .put("cmdId", cmd)
-        .put(list, org.json.JSONArray().put(JSONObject().put("fileType", fileType).put("dirNum", dir).put("mediaNum", num)))
+        .put(list, JSONArray().put(JSONObject().put("fileType", fileType).put("dirNum", dir).put("mediaNum", num)))
 
     /* Library callbacks, on its own threads. */
 
@@ -235,12 +237,17 @@ internal object ArLink : ArLinkApi.Listener {
         if (data == null || len <= 0 || len > data.size) return
         // The first frames and every 300th show what the camera really sends.
         if (framesSeen++ % 300 == 0) {
-            AppLog.i(TAG, "frame ${framesSeen - 1}: ${len}B codec $codec ts $ts seq $seq key $keyFrame ${width}x$height")
+            AppLog.i(
+                TAG,
+                "frame ${framesSeen - 1}: ${len}B codec $codec ts $ts seq $seq key $keyFrame ${width}x$height",
+            )
         }
         sink?.onFrame(VideoFrame(data, len, codec == 1, keyFrame == 1, width, height))
     }
 
-    override fun onThumbnail(handle: Int, devId: String?, dirNum: Int, mediaNum: Int, mediaId: Int, size: Int, data: ByteArray?) {
+    override fun onThumbnail(
+        handle: Int, devId: String?, dirNum: Int, mediaNum: Int, mediaId: Int, size: Int, data: ByteArray?,
+    ) {
         AppLog.i(TAG, "thumbnail $dirNum/$mediaNum id $mediaId ${size}B of ${data?.size}B")
         // The library hands over its whole 512 KB buffer.
         if (data != null && size in 1..data.size) thumbs[dirNum to mediaNum]?.complete(data.copyOf(size))

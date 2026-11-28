@@ -54,8 +54,10 @@ internal object TrailCam {
     const val FIRST_CELLULAR = 4096
 
     /** Bytes 6 and 7 of the manufacturer data, big endian; null when too short. */
-    fun productId(maker: ByteArray?): Int? =
-        if (maker == null || maker.size < 8) null else ((maker[6].toInt() and 0xFF) shl 8) or (maker[7].toInt() and 0xFF)
+    fun productId(maker: ByteArray?): Int? {
+        if (maker == null || maker.size < 8) return null
+        return ((maker[6].toInt() and 0xFF) shl 8) or (maker[7].toInt() and 0xFF)
+    }
 
     /** A Wi-Fi camera HuntCam can drive: TrailCam Go's own scan filter. */
     fun matches(services: List<UUID>?, maker: ByteArray?): Boolean {
