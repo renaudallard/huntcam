@@ -1,0 +1,73 @@
+# HuntCam
+
+One Android app for trail cameras that otherwise each need their own
+vendor app.
+
+## Status
+
+Early. Nothing has been tested against a real camera yet; the protocol
+code follows what the vendor apps do (see `docs/`).
+
+| Brand | Vendor app | Status |
+|---|---|---|
+| Wildlife Cam | WILDLIFE CAM (`com.jght.jgcam`) | driver written: wake over BLE, join Wi-Fi, live view, photo, video, file list, download, delete |
+| TrailCam Go | TrailCam Go (`com.xlink.trailcamgo`) | protocol mapped in `docs/arlink-protocol.md`, no driver yet |
+
+## How it works
+
+1. Scan over BLE. Cameras are recognized by their advertised name.
+2. Connect: the app reads the camera's Wi-Fi credentials over BLE, the
+   camera starts its access point, and Android shows its dialog to join
+   it. The whole app is then bound to that network.
+3. The camera clock is set from the phone, then live view starts.
+4. Disconnect turns the camera's Wi-Fi off.
+
+Saved files go to `Pictures/HuntCam` and `Movies/HuntCam`.
+
+## Permissions
+
+| Permission | Why |
+|---|---|
+| Bluetooth scan and connect | find and wake cameras |
+| Nearby Wi-Fi devices (Android 13+), location (Android 12) | join the camera access point |
+| Network and Wi-Fi state | request and bind the camera network |
+| Internet | talk to the camera over HTTP |
+
+The camera only speaks plain HTTP, so cleartext traffic is allowed.
+
+## Build
+
+| Requirement | Version |
+|---|---|
+| JDK | 17 or newer |
+| Android SDK | platform 36, build-tools 36.0.0 |
+| Gradle | 9.8 (wrapper) |
+| Android Gradle Plugin | 9.4.1 |
+
+```
+./gradlew testDebugUnitTest
+./gradlew assembleDebug
+```
+
+The APK lands at `app/build/outputs/apk/debug/huntcam-X.Y.Z.apk`. The
+debug build uses the application id `it.allard.huntcam.debug`.
+
+Resource processing needs an x86-64 machine: the `aapt2` AGP downloads
+is an x86-64 binary, and Debian's arm64 one is too old for platform 36.
+
+Only `arm64-v8a` is packaged. Live view uses libVLC 3.7.8, the player the
+Wildlife app uses, which makes the APK large.
+
+## Layout
+
+```
+app/src/main/java/it/allard/huntcam/
+  camera/    brand neutral: Camera interface, BLE scanner, Wi-Fi join
+  wildlife/  Wildlife Cam driver: protocol, BLE session, HTTP client
+  ui/        Compose screens
+docs/        protocol notes taken from the vendor apps
+```
+
+## License
+
+BSD 2-Clause, see `LICENSE`. libVLC is LGPL 2.1.

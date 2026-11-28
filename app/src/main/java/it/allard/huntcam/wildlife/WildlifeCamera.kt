@@ -1,0 +1,289 @@
+/*
+ * Copyright (c) 2026, Renaud Allard <renaud@allard.it>
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice,
+ *    this list of conditions and the following disclaimer.
+ *
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+ * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+ * THE POSSIBILITY OF SUCH DAMAGES.
+ */
+
+package it.allard.huntcam.wildlife
+
+import android.bluetooth.BluetoothDevice
+import android.content.Context
+import androidx.core.content.edit
+import it.allard.huntcam.camera.Camera
+import it.allard.huntcam.camera.CameraInfo
+import it.allard.huntcam.camera.CameraState
+import it.allard.huntcam.camera.CameraState.Step
+import it.allard.huntcam.camera.CameraWifi
+import it.allard.huntcam.camera.CaptureMode
+import it.allard.huntcam.camera.MediaFile
+import it.allard.huntcam.camera.MediaKind
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import java.io.IOException
+import java.io.OutputStream
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+
+/**
+ * A camera driven by the "WILDLIFE CAM" app: woken and asked for its
+ * Wi-Fi credentials over BLE, then controlled over HTTP on its own
+ * access point.
+ */
+class WildlifeCamera(
+    private val context: Context,
+    private val device: BluetoothDevice,
+    advertisedName: String,
+    private val scope: CoroutineScope,
+) : Camera {
+    override val name = Wildlife.displayName(advertisedName)
+
+    private val _state = MutableStateFlow<CameraState>(CameraState.Idle)
+    override val state: StateFlow<CameraState> = _state.asStateFlow()
+
+    private val http = WildlifeHttp(Wildlife.DEFAULT_HOST)
+    private val codes = context.getSharedPreferences("wildlife_codes", Context.MODE_PRIVATE)
+
+    @Volatile
+    private var wifi: CameraWifi? = null
+    private var heartbeat: Job? = null
+    private var codeAnswer: CompletableDeferred<String>? = null
+    private var liveVideo = ""
+    private var livePhoto = ""
+
+    private class Credentials(
+        val ssid: String,
+        val passphrase: String,
+        val host: String,
+        val code: String?,
+        val delayMs: Long,
+    )
+
+    override suspend fun connect() {
+        try {
+            val creds = wake()
+            checkCode(creds.code)
+            _state.value = CameraState.Connecting(Step.WAKING)
+            delay(creds.delayMs)
+
+            _state.value = CameraState.Connecting(Step.WIFI)
+            http.host = creds.host
+            wifi = CameraWifi.join(context, creds.ssid, creds.passphrase, ::onLinkLost)
+            delay(500)
+
+            _state.value = CameraState.Connecting(Step.SYNC)
+            _state.value = CameraState.Connected(sync())
+            heartbeat = scope.launch {
+                while (isActive) {
+                    delay(HEARTBEAT_MS)
+                    try {
+                        http.command("3016")
+                    } catch (_: IOException) {
+                    }
+                }
+            }
+        } catch (_: TimeoutCancellationException) {
+            close()
+            _state.value = CameraState.Failed("camera did not answer in time")
+        } catch (e: CancellationException) {
+            close()
+            throw e
+        } catch (e: Exception) {
+            close()
+            _state.value = CameraState.Failed(e.message ?: e.toString())
+        }
+    }
+
+    /* BLE part: read the firmware version, then collect what the camera pushes. */
+    private suspend fun wake(): Credentials {
+        _state.value = CameraState.Connecting(Step.BLUETOOTH)
+        val ble = WildlifeBle(context, device)
+        try {
+            ble.connect()
+            val version = parseVersion(ble.readVersion())
+            if (version.legacy) {
+                ble.write(Wildlife.CMD_WAKE)
+                return Credentials(
+                    Wildlife.LEGACY_SSID,
+                    Wildlife.LEGACY_PASSPHRASE,
+                    Wildlife.DEFAULT_HOST,
+                    null,
+                    Wildlife.LEGACY_WAKE_MS,
+                )
+            }
+            if (version.batteryLow) throw IOException("camera battery too low")
+            ble.enableNotify()
+            val hs = Handshake(version)
+            return withTimeout(HANDSHAKE_TIMEOUT_MS) {
+                for (push in ble.pushes) {
+                    for (step in hs.onPush(push)) {
+                        when (step) {
+                            is Handshake.Step.Ack -> ble.write(step.command)
+                            is Handshake.Step.Fail -> throw IOException(step.reason)
+                            is Handshake.Step.Ready -> return@withTimeout Credentials(
+                                hs.ssid,
+                                hs.passphrase,
+                                hs.host,
+                                hs.code,
+                                step.delayMs,
+                            )
+                        }
+                    }
+                }
+                throw IOException("Bluetooth link lost")
+            }
+        } finally {
+            // The camera's app also drops BLE before joining the Wi-Fi.
+            ble.close()
+        }
+    }
+
+    /*
+     * Some cameras carry a 4 digit access code. The camera sends it in the
+     * clear and its app only compares it with what the user types, so this
+     * is a courtesy check, not security.
+     */
+    private suspend fun checkCode(code: String?) {
+        if (code == null) return
+        val key = device.address
+        if (code.equals(codes.getString(key, null), ignoreCase = true)) return
+        val answer = CompletableDeferred<String>()
+        codeAnswer = answer
+        _state.value = CameraState.NeedCode
+        val typed = answer.await()
+        codeAnswer = null
+        if (!typed.equals(code, ignoreCase = true)) throw IOException("wrong access code")
+        codes.edit { putString(key, typed) }
+    }
+
+    override fun submitCode(code: String) {
+        codeAnswer?.complete(code)
+    }
+
+    /* HTTP part: what the camera's app does right after joining. */
+    private suspend fun sync(): CameraInfo {
+        // String0 MCU, String1 project, String2 and String3 build and version
+        // (the app reads them crosswise), String4 OTG, String5 and String6 the
+        // live URLs for video and photo mode.
+        val s = stringsOf(http.command("3012"))
+        val fallback = "http://${http.host}:${Wildlife.LIVE_PORT}"
+        liveVideo = s.getOrNull(5)?.takeIf { it.isNotBlank() } ?: fallback
+        livePhoto = s.getOrNull(6)?.takeIf { it.isNotBlank() } ?: fallback
+
+        val now = LocalDateTime.now()
+        http.ok("3005", str = now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd")))
+        http.ok("3006", str = now.format(DateTimeFormatter.ofPattern("HH:mm:ss")))
+
+        // 3016 is the heartbeat, its status is the current mode. Anything
+        // but photo, playback included, starts in video like the app does.
+        val mode = if (statusOf(http.command("3016"), "3016") == MODE_PHOTO) {
+            CaptureMode.PHOTO
+        } else {
+            CaptureMode.VIDEO
+        }
+        setMode(mode)
+        return CameraInfo(
+            model = s.getOrNull(1).orEmpty(),
+            firmware = s.getOrNull(3).orEmpty(),
+            mode = mode,
+        )
+    }
+
+    private fun onLinkLost() {
+        scope.launch {
+            if (_state.value is CameraState.Connected) {
+                close()
+                _state.value = CameraState.Failed("camera Wi-Fi lost")
+            }
+        }
+    }
+
+    override suspend fun disconnect() {
+        heartbeat?.cancel()
+        if (_state.value is CameraState.Connected) {
+            // 9018 turns the camera's Wi-Fi off. Its app tries five times.
+            for (i in 0 until 5) {
+                val off = try {
+                    http.ok("9018")
+                } catch (_: IOException) {
+                    false
+                }
+                if (off) break
+            }
+        }
+        close()
+        _state.value = CameraState.Disconnected
+    }
+
+    override fun close() {
+        heartbeat?.cancel()
+        heartbeat = null
+        wifi?.release()
+        wifi = null
+    }
+
+    override suspend fun setMode(mode: CaptureMode): Boolean =
+        http.ok("3001", par = if (mode == CaptureMode.PHOTO) "$MODE_PHOTO" else "$MODE_VIDEO")
+
+    override suspend fun takePhoto(): Boolean = http.ok("1001")
+
+    override suspend fun setRecording(on: Boolean): Boolean = http.ok("2001", par = if (on) "1" else "0")
+
+    override fun liveUrl(mode: CaptureMode): String = if (mode == CaptureMode.PHOTO) livePhoto else liveVideo
+
+    override suspend fun listMedia(): List<MediaFile> {
+        // The camera's app switches to playback mode before listing.
+        http.ok("3001", par = "$MODE_PLAYBACK")
+        val photos = parseListing(String(http.fetch("/DCIM/PHOTO/"), Charsets.UTF_8), MediaKind.PHOTO)
+        val videos = parseListing(String(http.fetch("/DCIM/MOVIE/"), Charsets.UTF_8), MediaKind.VIDEO)
+        return (photos + videos).sortedByDescending { it.time }
+    }
+
+    override suspend fun thumbnail(file: MediaFile): ByteArray? = try {
+        http.fetch(thumbnailPath(file))
+    } catch (_: IOException) {
+        null
+    }
+
+    override suspend fun download(file: MediaFile, out: OutputStream) = http.stream(file.id, out)
+
+    override suspend fun delete(file: MediaFile): Boolean = http.ok("4003", str = cameraPath(file.id))
+
+    private companion object {
+        const val MODE_PHOTO = 0
+        const val MODE_VIDEO = 1
+        const val MODE_PLAYBACK = 2
+        const val HEARTBEAT_MS = 20_000L
+        const val HANDSHAKE_TIMEOUT_MS = 40_000L
+    }
+}

@@ -1,0 +1,78 @@
+/*
+ * Copyright (c) 2026, Renaud Allard <renaud@allard.it>
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice,
+ *    this list of conditions and the following disclaimer.
+ *
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+ * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+ * THE POSSIBILITY OF SUCH DAMAGES.
+ */
+
+package it.allard.huntcam.wildlife
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.OutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** The camera's HTTP server: commands, directory listings and files. */
+internal class WildlifeHttp(@Volatile var host: String) {
+
+    /** Run `?custom=1&cmd=[cmd]`, with the optional `par` and `str` arguments. */
+    suspend fun command(cmd: String, par: String? = null, str: String? = null): String {
+        val q = StringBuilder("/?custom=1&cmd=").append(cmd)
+        if (par != null) q.append("&par=").append(par)
+        if (str != null) q.append("&str=").append(str)
+        return String(fetch(q.toString()), Charsets.UTF_8)
+    }
+
+    /** True when the camera answered [cmd] with status 0. */
+    suspend fun ok(cmd: String, par: String? = null, str: String? = null): Boolean =
+        statusOf(command(cmd, par, str), cmd) == 0
+
+    suspend fun fetch(path: String): ByteArray {
+        val buf = ByteArrayOutputStream()
+        stream(path, buf)
+        return buf.toByteArray()
+    }
+
+    suspend fun stream(path: String, out: OutputStream): Unit = withContext(Dispatchers.IO) {
+        // Paths are sent as the camera's app sends them, backslashes included.
+        val c = URL("http://$host$path").openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = TIMEOUT_MS
+            c.readTimeout = TIMEOUT_MS
+            c.setRequestProperty("Accept", "*/*")
+            if (c.responseCode != HttpURLConnection.HTTP_OK) {
+                throw IOException("HTTP ${c.responseCode} for $path")
+            }
+            c.inputStream.use { it.copyTo(out) }
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    private companion object {
+        const val TIMEOUT_MS = 5_000
+    }
+}

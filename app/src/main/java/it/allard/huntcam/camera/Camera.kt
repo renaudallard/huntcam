@@ -1,0 +1,94 @@
+/*
+ * Copyright (c) 2026, Renaud Allard <renaud@allard.it>
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice,
+ *    this list of conditions and the following disclaimer.
+ *
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+ * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+ * THE POSSIBILITY OF SUCH DAMAGES.
+ */
+
+package it.allard.huntcam.camera
+
+import kotlinx.coroutines.flow.StateFlow
+import java.io.OutputStream
+
+/** One camera brand behind a common surface the UI talks to. */
+interface Camera {
+    val name: String
+    val state: StateFlow<CameraState>
+
+    /** Wake the camera and bring up the link. Returns when connected or failed. */
+    suspend fun connect()
+
+    /** Answer a [CameraState.NeedCode] prompt. */
+    fun submitCode(code: String)
+
+    /** Turn the camera's Wi-Fi off and drop the link. */
+    suspend fun disconnect()
+
+    /** Drop the link without telling the camera. */
+    fun close()
+
+    suspend fun setMode(mode: CaptureMode): Boolean
+    suspend fun takePhoto(): Boolean
+    suspend fun setRecording(on: Boolean): Boolean
+
+    /** Where the live view of [mode] can be played from. */
+    fun liveUrl(mode: CaptureMode): String
+
+    suspend fun listMedia(): List<MediaFile>
+    suspend fun thumbnail(file: MediaFile): ByteArray?
+    suspend fun download(file: MediaFile, out: OutputStream)
+    suspend fun delete(file: MediaFile): Boolean
+}
+
+enum class CaptureMode { PHOTO, VIDEO }
+
+enum class MediaKind { PHOTO, VIDEO }
+
+/**
+ * A file on the camera's SD card. [id] is whatever the driver needs to
+ * address it again, the other fields are for display.
+ */
+data class MediaFile(
+    val id: String,
+    val name: String,
+    val kind: MediaKind,
+    val size: String,
+    val time: String,
+)
+
+data class CameraInfo(
+    val model: String,
+    val firmware: String,
+    val mode: CaptureMode,
+)
+
+sealed interface CameraState {
+    data object Idle : CameraState
+    data class Connecting(val step: Step) : CameraState
+    data object NeedCode : CameraState
+    data class Connected(val info: CameraInfo) : CameraState
+    data class Failed(val reason: String) : CameraState
+    data object Disconnected : CameraState
+
+    enum class Step { BLUETOOTH, WAKING, WIFI, SYNC }
+}

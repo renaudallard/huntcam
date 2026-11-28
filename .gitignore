@@ -1,0 +1,21 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
+tmp/
+
+# Vendor apps and what was extracted from them stay out of the repo.
+*.xapk
+*.apk
+work/
+
+# Signing material must never be committed.
+*.jks
+*.keystore
+keystore.properties
+signing.properties

@@ -1,0 +1,110 @@
+/*
+ * Copyright (c) 2026, Renaud Allard <renaud@allard.it>
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice,
+ *    this list of conditions and the following disclaimer.
+ *
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+ * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+ * THE POSSIBILITY OF SUCH DAMAGES.
+ */
+
+package it.allard.huntcam.camera
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.net.wifi.WifiNetworkSpecifier
+import kotlinx.coroutines.CompletableDeferred
+import java.io.IOException
+
+/**
+ * The phone's link to a camera access point. The whole process is bound
+ * to it, so plain sockets, HTTP and libVLC all reach the camera, until
+ * [release] is called.
+ */
+class CameraWifi private constructor(
+    private val cm: ConnectivityManager,
+    private val callback: ConnectivityManager.NetworkCallback,
+) {
+    fun release() {
+        cm.bindProcessToNetwork(null)
+        unregister(cm, callback)
+    }
+
+    companion object {
+        // The Wildlife app gives the system two minutes to find the camera.
+        private const val JOIN_TIMEOUT_MS = 120_000
+
+        /** Join [ssid] and bind to it. [onLost] runs on a binder thread. */
+        suspend fun join(
+            context: Context,
+            ssid: String,
+            passphrase: String,
+            onLost: () -> Unit,
+        ): CameraWifi {
+            val cm = context.getSystemService(ConnectivityManager::class.java)
+            val specifier = WifiNetworkSpecifier.Builder()
+                .setSsid(ssid)
+                .setWpa2Passphrase(passphrase)
+                .build()
+            val request = NetworkRequest.Builder()
+                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .setNetworkSpecifier(specifier)
+                .build()
+            val available = CompletableDeferred<Network>()
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    available.complete(network)
+                }
+
+                override fun onUnavailable() {
+                    available.completeExceptionally(IOException("camera Wi-Fi not found"))
+                }
+
+                override fun onLost(network: Network) {
+                    if (available.isCompleted) onLost()
+                }
+            }
+            cm.requestNetwork(request, callback, JOIN_TIMEOUT_MS)
+            val network = try {
+                available.await()
+            } catch (e: Throwable) {
+                unregister(cm, callback)
+                throw e
+            }
+            if (!cm.bindProcessToNetwork(network)) {
+                unregister(cm, callback)
+                throw IOException("could not bind to camera Wi-Fi")
+            }
+            return CameraWifi(cm, callback)
+        }
+
+        private fun unregister(cm: ConnectivityManager, cb: ConnectivityManager.NetworkCallback) {
+            // Already gone once the request timed out.
+            try {
+                cm.unregisterNetworkCallback(cb)
+            } catch (_: IllegalArgumentException) {
+            }
+        }
+    }
+}

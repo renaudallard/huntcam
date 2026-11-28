@@ -1,0 +1,88 @@
+# Wildlife Cam protocol
+
+Taken from WILDLIFE CAM 1.1.3 (`com.jght.jgcam`), decompiled with jadx
+1.5.7. Implemented in `app/src/main/java/it/allard/huntcam/wildlife/`.
+
+## BLE
+
+Cameras advertise a name containing `CMT`, `JGHT-` or `HTC-`. The app
+shows the name without the `JGHT-` or `HTC-` prefix.
+
+| UUID | Use |
+|---|---|
+| `0000ffe0-...` | service |
+| `0000ffe9-...` | write ASCII commands |
+| `0000ffea-...` | read firmware version |
+| `0000ffeb-...` | notifications (descriptor `2902`) |
+| `0000ff90-...` / `ff91` | rename, writes `HTC-<name>` (not used here) |
+
+Connection sequence:
+
+1. Connect, discover services, wait 200 ms, read FFEA.
+2. Version string:
+   * `v1.2 2022072900`: chip 675.
+   * `label#chip[#battery[#mode]]`, e.g. `v27 250306#565#1#WF`. Battery
+     `0` means too low to start. Mode `WF` means the camera announces its
+     Wi-Fi with a `[WF]` push.
+   * Anything without `#` is old firmware: write `GPIO3`, wait 10 s and
+     join `Hunting 4K` with passphrase `12345678`.
+3. Enable notifications on FFEB. The camera then pushes, and every push is
+   acknowledged by writing the matching `GET..` command back:
+
+| Push | Ack | Content |
+|---|---|---|
+| `[SD]<ssid>` | `GETSD` | access point name prefix |
+| `[PD]<8 chars>` | `GETPD` | WPA2 passphrase |
+| `[PD]<8 chars><4 chars>` | `GETPD` | passphrase and access code |
+| `[BT]` + status + 6 bytes | `GETBT` | status `0` battery low, `2` refused, else ready. The 6 bytes are the MAC address, appended in lowercase hex to the SSID. A 15 byte form adds the camera IPv4 address. |
+| `[WF]<n>` | `GETWF` | `1` or `2`: Wi-Fi is up |
+
+4. Once SSID and passphrase are known and `[BT]` reports ready, join after
+   3 s (chip 675) or 6 s (chip 565). In `WF` mode, join 1 s after `[WF]1`
+   or `[WF]2` instead.
+5. The camera's app drops BLE before joining the Wi-Fi.
+
+The access code is sent in the clear. The app only compares it with what
+the user types and remembers it per camera.
+
+`GPIO2` is sent after the Wi-Fi off command when BLE is still connected;
+it is not used here.
+
+## HTTP
+
+Camera at `192.168.8.120` unless the long `[BT]` push says otherwise.
+Commands are `GET /?custom=1&cmd=<n>[&par=<p>][&str=<s>]` and answer
+Novatek style XML:
+
+```
+<Function><Cmd>3016</Cmd><Status>0</Status></Function>
+```
+
+| cmd | Meaning |
+|---|---|
+| 1001 | take photo |
+| 2001 | record, `par` 1 start, 0 stop |
+| 3001 | mode, `par` 0 photo, 1 video, 2 playback/menu |
+| 3005 | set date, `str` `YYYY-MM-DD` |
+| 3006 | set time, `str` `HH:MM:SS` |
+| 3012 | device info, `<String>` list: MCU, project, build/version, OTG, video live URL, photo live URL |
+| 3014 | status list |
+| 3016 | heartbeat, status is the current mode (the app sends it every 20 s) |
+| 3031 | settings menu |
+| 4001 | appended to a file URL: thumbnail |
+| 4003 | delete, `str` `A:\DCIM\PHOTO\NAME.JPG` |
+| 4004 | delete all |
+| 9001 to 9026 | settings, 9018 turns the camera Wi-Fi off |
+
+After joining, the app sends 3012, 3005, 3006 and 3016, in that order.
+
+Live view: `http://<host>:8192`, unless 3012 gives other URLs. The app
+plays it with libVLC, `:network-caching=300`, hardware decoding.
+
+Files: switch to mode 2, then fetch the HTML listings `/DCIM/PHOTO/` and
+`/DCIM/MOVIE/`. Each row has the link, name, size and time. A photo whose
+name contains `A.JPG` is shown as is, any other file gets its thumbnail
+from `<file>?custom=1&cmd=4001`.
+
+TCP port 3333 pushes XML status updates (3020 recording state, 9019
+battery, 9020 solar charging, 2020, 1013). Not used here yet.
