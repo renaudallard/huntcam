@@ -51,6 +51,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -354,11 +355,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /* A mode change with the live view paused, as the camera's app does. */
-    private suspend fun switchMode(cam: Camera, mode: CaptureMode): Boolean = exclusive {
+    private suspend fun switchMode(cam: Camera, mode: CaptureMode): Boolean = exclusive { applyMode(cam, mode) }
+
+    private suspend fun applyMode(cam: Camera, mode: CaptureMode): Boolean {
         val ok = cam.setMode(mode)
         AppLog.i(TAG, "mode $mode: ${if (ok) "ok" else "refused"}")
         if (ok) _mode.value = mode
-        ok
+        return ok
     }
 
     /*
@@ -377,40 +380,36 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** List the files once; [refresh] lists them again. */
-    fun openGallery(refresh: Boolean = false) {
-        if (_media.value == null || refresh) loadMedia()
-    }
-
-    /** Leaving the gallery: put the camera back in capture mode. */
-    fun closeGallery() {
-        val cam = _camera.value ?: return
-        viewModelScope.launch {
-            try {
-                switchMode(cam, _mode.value)
-            } catch (e: IOException) {
-                AppLog.w(TAG, "back to capture mode", e)
-            }
-        }
-    }
-
-    private fun loadMedia() = command {
+    /*
+     * Entering the gallery lists the files every time: that puts a Wildlife
+     * camera in playback mode, as its app does on each visit. In capture
+     * mode a few thumbnail requests at once made its web server die.
+     */
+    fun openGallery() = queue { cam ->
         try {
-            _media.value = it.listMedia()
+            _media.value = cam.listMedia()
         } catch (e: IOException) {
             // Listing switched the camera to playback, put it back in the
             // mode the live screen shows.
             try {
-                it.setMode(_mode.value)
+                cam.setMode(_mode.value)
             } catch (_: IOException) {
             }
             throw e
         }
     }
 
+    /** Leaving the gallery: back to capture mode, once the save in progress is done. */
+    fun closeGallery() = queue { cam ->
+        _saving.first { it == null }
+        applyMode(cam, _mode.value)
+    }
+
     suspend fun thumbnail(file: MediaFile): ImageBitmap? {
         thumbs[file.id]?.let { return it }
         val cam = _camera.value ?: return null
+        // Not while the camera changes mode for the gallery.
+        _busy.first { !it }
         val bytes = cam.thumbnail(file) ?: return null
         val img = withContext(Dispatchers.Default) { decodeScaled(bytes, THUMB_PX) } ?: return null
         thumbs[file.id] = img
@@ -440,6 +439,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Open [file] full screen: copy it into the cache, then show it. */
     fun view(file: MediaFile) {
         val cam = _camera.value ?: return
+        if (_busy.value) return
         closeView()
         _preview.value = Preview(file)
         previewJob = viewModelScope.launch {
@@ -493,7 +493,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Save [files] one after the other, with the progress shown by the gallery. */
     fun save(files: List<MediaFile>) {
         val cam = _camera.value ?: return
-        if (_saving.value != null || files.isEmpty()) return
+        if (_saving.value != null || _busy.value || files.isEmpty()) return
         _saving.value = Saving(files[0].name, 0)
         viewModelScope.launch {
             val app = getApplication<Application>()
@@ -540,8 +540,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Run a camera command with the live view paused, as the camera's app does. */
     private fun command(block: suspend (Camera) -> Unit) {
+        if (!_busy.value) queue(block)
+    }
+
+    /* Like command, but waits its turn rather than being dropped. */
+    private fun queue(block: suspend (Camera) -> Unit) {
         val cam = _camera.value ?: return
-        if (_busy.value) return
         viewModelScope.launch {
             try {
                 exclusive { block(cam) }

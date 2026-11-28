@@ -144,7 +144,7 @@ private fun Tabs(
                         selected = tab == t,
                         onClick = {
                             if (tab == Tab.GALLERY && t != Tab.GALLERY) vm.closeGallery()
-                            if (t == Tab.GALLERY) vm.openGallery()
+                            if (t == Tab.GALLERY && tab != Tab.GALLERY) vm.openGallery()
                             onTab(t)
                         },
                         icon = { Icon(painterResource(t.icon), contentDescription = null) },

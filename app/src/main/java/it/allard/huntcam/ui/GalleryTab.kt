@@ -125,7 +125,7 @@ fun GalleryTab(vm: AppViewModel) {
                 TextButton(onClick = {
                     vm.save(chosen)
                     stopSelecting()
-                }, enabled = chosen.isNotEmpty() && saving == null) { Text(stringResource(R.string.save)) }
+                }, enabled = chosen.isNotEmpty() && !busy && saving == null) { Text(stringResource(R.string.save)) }
                 TextButton(onClick = { confirm = true }, enabled = chosen.isNotEmpty() && !busy && saving == null) {
                     Text(stringResource(R.string.delete))
                 }
@@ -138,16 +138,15 @@ fun GalleryTab(vm: AppViewModel) {
                 TextButton(onClick = { selecting = true }, enabled = files.isNotEmpty()) {
                     Text(stringResource(R.string.select))
                 }
-                IconButton(onClick = { vm.openGallery(refresh = true) }, enabled = !busy) {
+                IconButton(onClick = vm::openGallery, enabled = !busy) {
                     Icon(Icons.Filled.Refresh, stringResource(R.string.refresh))
                 }
             }
         }
         SavingBar(saving)
-        when {
-            media == null && busy -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
-            files.isEmpty() -> Text(stringResource(R.string.no_files), Modifier.padding(16.dp))
-        }
+        // The listing runs on each visit, over the files shown from the last one.
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+        if (media != null && files.isEmpty()) Text(stringResource(R.string.no_files), Modifier.padding(16.dp))
         LazyVerticalGrid(
             columns = GridCells.Fixed(COLUMNS),
             contentPadding = PaddingValues(start = 4.dp, end = 4.dp, bottom = 12.dp),
