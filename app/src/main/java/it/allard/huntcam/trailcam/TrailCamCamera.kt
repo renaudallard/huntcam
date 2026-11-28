@@ -33,8 +33,8 @@ import it.allard.huntcam.AppLog
 import it.allard.huntcam.camera.Camera
 import it.allard.huntcam.camera.CameraInfo
 import it.allard.huntcam.camera.CameraState
-import it.allard.huntcam.camera.CameraStatus
 import it.allard.huntcam.camera.CameraState.Step
+import it.allard.huntcam.camera.CameraStatus
 import it.allard.huntcam.camera.CameraWifi
 import it.allard.huntcam.camera.CaptureMode
 import it.allard.huntcam.camera.FrameSink

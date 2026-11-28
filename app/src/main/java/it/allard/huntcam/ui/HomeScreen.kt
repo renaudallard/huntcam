@@ -87,9 +87,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.allard.huntcam.AppViewModel
 import it.allard.huntcam.R
 import it.allard.huntcam.SavedCamera
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /** The cameras HuntCam knows, as cards, like TrailCam Go's device list. */
 @OptIn(ExperimentalMaterial3Api::class)
