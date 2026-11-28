@@ -50,9 +50,10 @@ public final class ArLinkApi {
 
         void onVideo(int handle, byte[] data, int len, int codec, long ts, int seq, int keyFrame, int width, int height);
 
-        void onThumbnail(int handle, String devId, int dirNum, int mediaNum, int fileType, int size, byte[] data);
+        /** [data] is a fixed size buffer; the image is its first [size] bytes. */
+        void onThumbnail(int handle, String devId, int dirNum, int mediaNum, int mediaId, int size, byte[] data);
 
-        void onDownload(int handle, String devId, int dirNum, int mediaNum, int fileType, int len, byte[] data,
+        void onDownload(int handle, String devId, int dirNum, int mediaNum, int mediaId, int len, byte[] data,
                         int total, int index);
     }
 
@@ -127,16 +128,16 @@ public final class ArLinkApi {
         if (l != null) l.onVideo(handle, data, len, codec, ts, seq, keyFrame, width, height);
     }
 
-    public static void OnThumbnail_RecvData(int handle, String devId, int dirNum, int mediaNum, int fileType,
+    public static void OnThumbnail_RecvData(int handle, String devId, int dirNum, int mediaNum, int mediaId,
                                             int size, byte[] data) {
         Listener l = listener;
-        if (l != null) l.onThumbnail(handle, devId, dirNum, mediaNum, fileType, size, data);
+        if (l != null) l.onThumbnail(handle, devId, dirNum, mediaNum, mediaId, size, data);
     }
 
-    public static void OnFileDownload_RecvData(int handle, String devId, int dirNum, int mediaNum, int fileType,
+    public static void OnFileDownload_RecvData(int handle, String devId, int dirNum, int mediaNum, int mediaId,
                                                int len, byte[] data, int total, int index) {
         Listener l = listener;
-        if (l != null) l.onDownload(handle, devId, dirNum, mediaNum, fileType, len, data, total, index);
+        if (l != null) l.onDownload(handle, devId, dirNum, mediaNum, mediaId, len, data, total, index);
     }
 
     /* Audio, recorded playback and firmware update are not used yet. */

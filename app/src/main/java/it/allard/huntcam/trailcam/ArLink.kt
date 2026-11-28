@@ -218,13 +218,14 @@ internal object ArLink : ArLinkApi.Listener {
         sink?.onFrame(VideoFrame(data, len, codec == 1, keyFrame == 1, width, height))
     }
 
-    override fun onThumbnail(handle: Int, devId: String?, dirNum: Int, mediaNum: Int, fileType: Int, size: Int, data: ByteArray?) {
-        AppLog.i(TAG, "thumbnail $dirNum/$mediaNum type $fileType ${data?.size}B")
-        if (data != null) thumbs[dirNum to mediaNum]?.complete(data)
+    override fun onThumbnail(handle: Int, devId: String?, dirNum: Int, mediaNum: Int, mediaId: Int, size: Int, data: ByteArray?) {
+        AppLog.i(TAG, "thumbnail $dirNum/$mediaNum id $mediaId ${size}B of ${data?.size}B")
+        // The library hands over its whole 512 KB buffer.
+        if (data != null && size in 1..data.size) thumbs[dirNum to mediaNum]?.complete(data.copyOf(size))
     }
 
     override fun onDownload(
-        handle: Int, devId: String?, dirNum: Int, mediaNum: Int, fileType: Int, len: Int, data: ByteArray?,
+        handle: Int, devId: String?, dirNum: Int, mediaNum: Int, mediaId: Int, len: Int, data: ByteArray?,
         total: Int, index: Int,
     ) {
         val ch = downloads[dirNum to mediaNum] ?: return
