@@ -65,7 +65,7 @@ Novatek style XML:
 | 3001 | mode, `par` 0 photo, 1 video, 2 playback/menu |
 | 3005 | set date, `str` `YYYY-MM-DD` |
 | 3006 | set time, `str` `HH:MM:SS` |
-| 3012 | device info, `<String>` list: MCU, project, unknown, build date, OTG, video live URL, photo live URL. The app files the third and fourth crosswise; a WT03S sends `RD7010PRO_01` and `Apr 25 2026, 17:51:47` as second and fourth. |
+| 3012 | device info, `<String>` list: MCU, project, project version, build date, OTG, video live URL, photo live URL. The app files the third and fourth crosswise. A WT03S sends `565`, `RD7010PRO_01`, `20190620`, `Apr 25 2026, 17:51:47`, `HUNTCAM`, then `RTSP://192.168.8.120//xxx.mov` twice. |
 | 3014 | status list |
 | 3016 | heartbeat, status is the current mode (the app sends it every 20 s) |
 | 3031 | settings menu |
@@ -76,8 +76,11 @@ Novatek style XML:
 
 After joining, the app sends 3012, 3005, 3006 and 3016, in that order.
 
-Live view: `http://<host>:8192`, unless 3012 gives other URLs. The app
-plays it with libVLC, `:network-caching=300`, hardware decoding.
+Live view: the URLs from 3012, `http://<host>:8192` when it gives none.
+A WT03S gives `RTSP://192.168.8.120//xxx.mov`, H.264 640x368. The app
+plays it with libVLC, `:network-caching=300`, hardware decoding. The
+first stream after the camera Wi-Fi comes up can take about 10 s to show
+a picture; later ones start within half a second.
 
 Files: switch to mode 2 and fetch the HTML listing of `/DCIM/`, one row
 per folder. The app keeps `PHOTO` and `MOVIE` on chip 675, folders whose

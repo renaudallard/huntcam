@@ -5,12 +5,11 @@ vendor app.
 
 ## Status
 
-Early. Nothing has been tested against a real camera yet; the protocol
-code follows what the vendor apps do (see `docs/`).
+Early. The protocol code follows what the vendor apps do (see `docs/`).
 
 | Brand | Vendor app | Status |
 |---|---|---|
-| Wildlife Cam | WILDLIFE CAM (`com.jght.jgcam`) | driver written: wake over BLE, join Wi-Fi, live view, photo, video, file list, download, delete |
+| Wildlife Cam | WILDLIFE CAM (`com.jght.jgcam`) | works on a WOLFANG WT03S: wake over BLE, join Wi-Fi, live view, photo, video, file list with capture times, download, delete |
 | TrailCam Go | TrailCam Go (`com.xlink.trailcamgo`) | protocol mapped in `docs/arlink-protocol.md`, no driver yet |
 
 ## How it works
