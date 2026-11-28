@@ -228,6 +228,10 @@ internal fun statusOf(xml: String, cmd: String): Int? {
     return if (i < 0) null else stats[i].toIntOrNull()
 }
 
+/** The first Value of a reply, such as the free space 3017 gives. */
+internal fun valueOf(xml: String): Long? =
+    xmlTags(xml).firstOrNull { it.first == "Value" }?.second?.trim()?.toLongOrNull()
+
 internal fun stringsOf(xml: String): List<String> =
     xmlTags(xml).filter { it.first == "String" }.map { it.second }
 

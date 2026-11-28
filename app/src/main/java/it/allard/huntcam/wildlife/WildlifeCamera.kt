@@ -34,6 +34,7 @@ import it.allard.huntcam.AppLog
 import it.allard.huntcam.camera.Camera
 import it.allard.huntcam.camera.CameraInfo
 import it.allard.huntcam.camera.CameraState
+import it.allard.huntcam.camera.CameraStatus
 import it.allard.huntcam.camera.CameraState.Step
 import it.allard.huntcam.camera.CameraWifi
 import it.allard.huntcam.camera.CaptureMode
@@ -300,6 +301,12 @@ class WildlifeCamera(
     override suspend fun setRecording(on: Boolean): Boolean = http.ok("2001", par = if (on) "1" else "0")
 
     override fun liveUrl(mode: CaptureMode): String = if (mode == CaptureMode.PHOTO) livePhoto else liveVideo
+
+    /*
+     * 3017 gives the free space in bytes. The battery only comes as pushes
+     * on TCP port 3333 when it changes, so it stays unknown here.
+     */
+    override suspend fun status(): CameraStatus = CameraStatus(sdFreeBytes = valueOf(http.command("3017")))
 
     override suspend fun listMedia(): List<MediaFile> {
         // The camera's app switches to playback mode before listing.

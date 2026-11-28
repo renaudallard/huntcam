@@ -254,4 +254,13 @@ class WildlifeProtocolTest {
         assertEquals(Duration.ZERO, listingShift(at(12, 0, 0), at(12, 7, 29)))
         assertEquals(Duration.ofMinutes(15), listingShift(at(12, 0, 0), at(12, 7, 30)))
     }
+
+    @Test
+    fun freeSpace() {
+        // The WT03S answer to 3017.
+        val xml = "<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\n<Function>\n<Cmd>3017</Cmd>\n" +
+            "<Status>0</Status>\n<Value>31237341184</Value>\n</Function>"
+        assertEquals(31237341184L, valueOf(xml))
+        assertNull(valueOf("<Function><Cmd>3016</Cmd><Status>1</Status></Function>"))
+    }
 }

@@ -132,4 +132,25 @@ class TrailCamTest {
         assertFalse(morePages(j("""{"totalCount":60}"""), 1, 30, 30))
         assertFalse(morePages(j("""{"hasMore":null,"totalCount":null}"""), 0, 30, 29))
     }
+
+    @Test
+    fun statusFromDeviceInfo() {
+        // Battery, charging and temperature as a WT09 sent them; its SD
+        // values were cut from the log, these are made up.
+        val wt09 = org.json.JSONObject(
+            """{"batPercent":100,"emergencyBatPercent":200,"isCharging":false,"isSolarCharging":false,""" +
+                """"temperature":2,"sdTotalMB":30436,"sdFreeMB":29870}""",
+        )
+        val s = deviceStatus(wt09)
+        assertEquals(100, s.batteryPercent)
+        assertEquals(false, s.charging)
+        assertEquals(2, s.temperatureC)
+        assertEquals(29870L * 1024 * 1024, s.sdFreeBytes)
+        assertEquals(30436L * 1024 * 1024, s.sdTotalBytes)
+        val odd = deviceStatus(org.json.JSONObject("""{"batPercent":200,"isSolarCharging":1}"""))
+        assertNull(odd.batteryPercent)
+        assertEquals(true, odd.charging)
+        assertNull(odd.sdTotalBytes)
+        assertNull(deviceStatus(org.json.JSONObject("{}")).charging)
+    }
 }

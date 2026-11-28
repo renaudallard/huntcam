@@ -27,6 +27,7 @@
 
 package it.allard.huntcam.trailcam
 
+import it.allard.huntcam.camera.CameraStatus
 import org.json.JSONException
 import org.json.JSONObject
 import java.util.UUID
@@ -157,4 +158,19 @@ internal fun morePages(reply: JSONObject, page: Int, pageSize: Int, received: In
     reply.has("totalCount") && !reply.isNull("totalCount") ->
         (page + 1).toLong() * pageSize < reply.optLong("totalCount")
     else -> received >= pageSize
+}
+
+/** Status fields of the 512 reply; out of range values count as unknown. */
+internal fun deviceStatus(o: JSONObject): CameraStatus {
+    val mb = 1024L * 1024L
+    fun int(k: String): Int? = if (o.has(k) && !o.isNull(k)) o.optInt(k) else null
+    fun flag(k: String): Boolean? = if (o.has(k) && !o.isNull(k)) jsonFlag(o, k) else null
+    val charging = listOfNotNull(flag("isCharging"), flag("isSolarCharging"))
+    return CameraStatus(
+        batteryPercent = int("batPercent")?.takeIf { it in 0..100 },
+        charging = if (charging.isEmpty()) null else charging.any { it },
+        sdFreeBytes = int("sdFreeMB")?.takeIf { it >= 0 }?.let { it * mb },
+        sdTotalBytes = int("sdTotalMB")?.takeIf { it > 0 }?.let { it * mb },
+        temperatureC = int("temperature"),
+    )
 }

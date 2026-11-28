@@ -33,6 +33,7 @@ import it.allard.huntcam.AppLog
 import it.allard.huntcam.camera.Camera
 import it.allard.huntcam.camera.CameraInfo
 import it.allard.huntcam.camera.CameraState
+import it.allard.huntcam.camera.CameraStatus
 import it.allard.huntcam.camera.CameraState.Step
 import it.allard.huntcam.camera.CameraWifi
 import it.allard.huntcam.camera.CaptureMode
@@ -187,6 +188,8 @@ class TrailCamCamera(
             }
         }
     }
+
+    override suspend fun status(): CameraStatus = deviceStatus(cmd(CMD_GET_INFO))
 
     override suspend fun listMedia(): List<MediaFile> {
         val files = LinkedHashMap<String, MediaFile>()

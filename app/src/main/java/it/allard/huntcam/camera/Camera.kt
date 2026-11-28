@@ -63,6 +63,9 @@ interface Camera {
 
     suspend fun stopFrames() {}
 
+    /** Battery, storage and the like, as far as the camera tells. */
+    suspend fun status(): CameraStatus
+
     /** May leave capture mode, call [setMode] afterwards, also when it fails. */
     suspend fun listMedia(): List<MediaFile>
     suspend fun thumbnail(file: MediaFile): ByteArray?
@@ -104,6 +107,15 @@ data class MediaFile(
     val kind: MediaKind,
     val size: String,
     val time: LocalDateTime?,
+)
+
+/** What a camera reports about itself; null is unknown. */
+data class CameraStatus(
+    val batteryPercent: Int? = null,
+    val charging: Boolean? = null,
+    val sdFreeBytes: Long? = null,
+    val sdTotalBytes: Long? = null,
+    val temperatureC: Int? = null,
 )
 
 data class CameraInfo(
