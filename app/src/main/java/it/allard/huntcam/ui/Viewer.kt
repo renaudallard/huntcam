@@ -1,0 +1,209 @@
+/*
+ * Copyright (c) 2026, Renaud Allard <renaud@allard.it>
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice,
+ *    this list of conditions and the following disclaimer.
+ *
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+ * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+ * THE POSSIBILITY OF SUCH DAMAGES.
+ */
+
+package it.allard.huntcam.ui
+
+import android.widget.MediaController
+import android.widget.VideoView
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import it.allard.huntcam.AppViewModel
+import it.allard.huntcam.R
+import it.allard.huntcam.camera.MediaKind
+import it.allard.huntcam.decodeScaled
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+/** One file full screen, from its copy in the cache, with Save and Delete. */
+@Composable
+fun Viewer(vm: AppViewModel, preview: AppViewModel.Preview) {
+    val saving by vm.saving.collectAsStateWithLifecycle()
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    var confirm by remember { mutableStateOf(false) }
+    val file = preview.file
+    val time by produceState(file.time, file.id) { value = vm.captureTime(file) }
+    BackHandler { vm.closeView() }
+
+    // Swallow touches so the gallery under it stays still.
+    Column(
+        Modifier.fillMaxSize().background(Color.Black)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+            .systemBarsPadding(),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = vm::closeView) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), tint = Color.White)
+            }
+            Column {
+                Text(file.name, color = Color.White, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    listOfNotNull(time?.format(TIME), file.size).joinToString("  "),
+                    color = Hint,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            val local = preview.local
+            when {
+                local == null -> Loading(preview.percent)
+                file.kind == MediaKind.PHOTO -> Photo(local)
+                else -> Video(local)
+            }
+        }
+        SavingBar(saving)
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            TextButton(onClick = { vm.save(listOf(file)) }, enabled = saving == null) {
+                Icon(painterResource(R.drawable.ic_download), contentDescription = null)
+                Spacer(Modifier.padding(4.dp))
+                Text(stringResource(R.string.save))
+            }
+            TextButton(onClick = { confirm = true }, enabled = !busy && saving == null) {
+                Icon(Icons.Filled.Delete, contentDescription = null)
+                Spacer(Modifier.padding(4.dp))
+                Text(stringResource(R.string.delete))
+            }
+        }
+    }
+
+    if (confirm) {
+        DeleteDialog(1, onCancel = { confirm = false }) {
+            vm.delete(listOf(file))
+            confirm = false
+        }
+    }
+}
+
+private val TIME: DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
+
+@Composable
+private fun Loading(percent: Int) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        if (percent in 1..100) {
+            CircularProgressIndicator(progress = { percent / 100f }, color = Color.White, trackColor = Player)
+        } else {
+            CircularProgressIndicator(color = Color.White)
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            if (percent in 1..100) stringResource(R.string.loading, percent) else stringResource(R.string.loading_unknown),
+            color = Hint,
+        )
+    }
+}
+
+/** The photo, scaled to the screen, pinch to zoom. */
+@Composable
+private fun Photo(file: File) {
+    val img by produceState<ImageBitmap?>(null, file) {
+        value = withContext(Dispatchers.IO) { decodeScaled(file, PHOTO_PX) }
+    }
+    var scale by remember(file) { mutableFloatStateOf(1f) }
+    var offset by remember(file) { mutableStateOf(Offset.Zero) }
+    val zoom = rememberTransformableState { z, pan, _ ->
+        scale = (scale * z).coerceIn(1f, MAX_ZOOM)
+        offset = if (scale == 1f) Offset.Zero else offset + pan
+    }
+    img?.let {
+        Image(
+            it,
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize().transformable(zoom).graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                translationX = offset.x
+                translationY = offset.y
+            },
+        )
+    } ?: CircularProgressIndicator(color = Color.White)
+}
+
+/** The video with the platform player and its controls. */
+@Composable
+private fun Video(file: File) {
+    AndroidView(
+        factory = { ctx ->
+            VideoView(ctx).apply {
+                val controls = MediaController(ctx)
+                controls.setAnchorView(this)
+                setMediaController(controls)
+                setVideoPath(file.path)
+                setOnPreparedListener { start() }
+            }
+        },
+        onRelease = { it.stopPlayback() },
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+private const val PHOTO_PX = 2048
+private const val MAX_ZOOM = 5f

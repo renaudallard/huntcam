@@ -27,22 +27,38 @@
 
 package it.allard.huntcam.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,112 +70,219 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.allard.huntcam.AppViewModel
 import it.allard.huntcam.R
 import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The files on the camera in a grid, newest day first, as TrailCam Go
+ * shows them. A tap opens a file, a long press starts a selection.
+ */
 @Composable
 fun GalleryTab(vm: AppViewModel) {
     val media by vm.media.collectAsStateWithLifecycle()
     val saving by vm.saving.collectAsStateWithLifecycle()
-    var toDelete by remember { mutableStateOf<MediaFile?>(null) }
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    var selecting by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf(emptySet<String>()) }
+    var confirm by remember { mutableStateOf(false) }
     val files = media.orEmpty()
+    val chosen = files.filter { it.id in selected }
+    val days = remember(files) { files.groupBy { it.time?.toLocalDate() } }
+
+    fun stopSelecting() {
+        selecting = false
+        selected = emptySet()
+    }
+
+    BackHandler(enabled = selecting) { stopSelecting() }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                pluralStringResource(R.plurals.files_count, files.size, files.size),
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = { vm.openGallery(refresh = true) }) { Text(stringResource(R.string.refresh)) }
-        }
-        saving?.let { s ->
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (selecting) {
+                IconButton(onClick = ::stopSelecting) { Icon(Icons.Filled.Close, stringResource(R.string.cancel)) }
                 Text(
-                    if (s.percent < 0) {
-                        stringResource(R.string.saving_unknown, s.name)
-                    } else {
-                        stringResource(R.string.saving, s.name, s.percent)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
+                    pluralStringResource(R.plurals.selected_count, chosen.size, chosen.size),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f),
                 )
-                if (s.percent < 0) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                } else {
-                    LinearProgressIndicator(progress = { s.percent / 100f }, modifier = Modifier.fillMaxWidth())
+                TextButton(onClick = {
+                    selected = if (chosen.size == files.size) emptySet() else files.map { it.id }.toSet()
+                }) { Text(stringResource(R.string.select_all)) }
+                TextButton(onClick = {
+                    vm.save(chosen)
+                    stopSelecting()
+                }, enabled = chosen.isNotEmpty() && saving == null) { Text(stringResource(R.string.save)) }
+                TextButton(onClick = { confirm = true }, enabled = chosen.isNotEmpty() && !busy && saving == null) {
+                    Text(stringResource(R.string.delete))
+                }
+            } else {
+                Text(
+                    pluralStringResource(R.plurals.files_count, files.size, files.size),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f).padding(start = 12.dp),
+                )
+                TextButton(onClick = { selecting = true }, enabled = files.isNotEmpty()) {
+                    Text(stringResource(R.string.select))
+                }
+                IconButton(onClick = { vm.openGallery(refresh = true) }, enabled = !busy) {
+                    Icon(Icons.Filled.Refresh, stringResource(R.string.refresh))
                 }
             }
         }
-        if (files.isEmpty()) {
-            Text(stringResource(R.string.no_files), Modifier.padding(16.dp))
+        SavingBar(saving)
+        when {
+            media == null && busy -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
+            files.isEmpty() -> Text(stringResource(R.string.no_files), Modifier.padding(16.dp))
         }
-        LazyColumn {
-            items(files, key = { it.id }) { f ->
-                ListItem(
-                    leadingContent = { Thumbnail(vm, f) },
-                    headlineContent = { Text(f.name) },
-                    supportingContent = { Details(vm, f) },
-                    trailingContent = {
-                        Row {
-                            TextButton(onClick = { vm.download(f) }, enabled = saving == null) {
-                                Text(stringResource(R.string.save))
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(COLUMNS),
+            contentPadding = PaddingValues(start = 4.dp, end = 4.dp, bottom = 12.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            days.forEach { (day, list) ->
+                item(key = "day $day", span = { GridItemSpan(maxLineSpan) }) { DayHeader(day, list.size) }
+                items(list, key = { it.id }) { f ->
+                    Cell(
+                        vm = vm,
+                        file = f,
+                        selecting = selecting,
+                        selected = f.id in selected,
+                        onClick = {
+                            if (!selecting) {
+                                vm.view(f)
+                            } else {
+                                selected = if (f.id in selected) selected - f.id else selected + f.id
                             }
-                            TextButton(onClick = { toDelete = f }) { Text(stringResource(R.string.delete)) }
-                        }
-                    },
-                )
-                HorizontalDivider()
+                        },
+                        onLongClick = {
+                            selecting = true
+                            selected = selected + f.id
+                        },
+                    )
+                }
             }
         }
     }
 
-    toDelete?.let { f ->
-        AlertDialog(
-            onDismissRequest = { toDelete = null },
-            title = { Text(stringResource(R.string.delete_title)) },
-            text = { Text(f.name) },
-            confirmButton = {
-                TextButton(onClick = {
-                    vm.delete(f)
-                    toDelete = null
-                }) { Text(stringResource(R.string.delete)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { toDelete = null }) { Text(stringResource(R.string.cancel)) }
-            },
+    if (confirm) {
+        DeleteDialog(chosen.size, onCancel = { confirm = false }) {
+            vm.delete(chosen)
+            confirm = false
+            stopSelecting()
+        }
+    }
+}
+
+@Composable
+private fun DayHeader(day: LocalDate?, count: Int) {
+    Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 16.dp, bottom = 8.dp)) {
+        Text(
+            day?.format(DAY) ?: stringResource(R.string.unknown_date),
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            pluralStringResource(R.plurals.files_count, count, count),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
-@Composable
-private fun Details(vm: AppViewModel, file: MediaFile) {
-    val time by produceState(file.time, file.id) { value = vm.captureTime(file) }
-    val kind = stringResource(if (file.kind == MediaKind.PHOTO) R.string.kind_photo else R.string.kind_video)
-    Text(
-        listOfNotNull(kind, time?.format(TIME), file.size).joinToString("  "),
-        style = MaterialTheme.typography.bodySmall,
-    )
-}
+private val DAY: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)
+private val HOUR: DateTimeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
 
-private val TIME: DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
-
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Thumbnail(vm: AppViewModel, file: MediaFile) {
+private fun Cell(
+    vm: AppViewModel,
+    file: MediaFile,
+    selecting: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
     val img by produceState<ImageBitmap?>(null, file.id) { value = vm.thumbnail(file) }
-    Box(Modifier.size(width = 96.dp, height = 72.dp).background(MaterialTheme.colorScheme.surfaceVariant)) {
+    Box(
+        Modifier.padding(2.dp).aspectRatio(1f).clip(RoundedCornerShape(6.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .combinedClickable(onLongClick = onLongClick, onClick = onClick),
+    ) {
         img?.let {
-            Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Image(it, contentDescription = file.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
+        Row(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color.Black.copy(alpha = 0.4f))
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (file.kind == MediaKind.VIDEO) {
+                Icon(Icons.Filled.PlayArrow, stringResource(R.string.kind_video), tint = Color.White, modifier = Modifier.size(16.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            file.time?.let { Text(it.format(HOUR), color = Color.White, style = MaterialTheme.typography.labelSmall) }
+        }
+        if (selecting) {
+            val mark = Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp)
+            if (selected) {
+                Icon(
+                    Icons.Filled.CheckCircle,
+                    stringResource(R.string.file_selected),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = mark.background(Color.White, CircleShape),
+                )
+            } else {
+                Box(mark.border(2.dp, Color.White, CircleShape))
+            }
         }
     }
 }
+
+/** The save in progress, shown by the gallery and the viewer. */
+@Composable
+fun SavingBar(saving: AppViewModel.Saving?) {
+    val s = saving ?: return
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text(
+            if (s.percent < 0) {
+                stringResource(R.string.saving_unknown, s.name)
+            } else {
+                stringResource(R.string.saving, s.name, s.percent)
+            },
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Spacer(Modifier.height(4.dp))
+        if (s.percent < 0) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        } else {
+            LinearProgressIndicator(progress = { s.percent / 100f }, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+fun DeleteDialog(count: Int, onCancel: () -> Unit, onDelete: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.delete_title)) },
+        text = { Text(pluralStringResource(R.plurals.delete_body, count, count)) },
+        confirmButton = { TextButton(onClick = onDelete) { Text(stringResource(R.string.delete)) } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+private const val COLUMNS = 3

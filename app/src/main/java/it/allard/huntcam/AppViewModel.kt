@@ -29,12 +29,10 @@ package it.allard.huntcam
 
 import android.app.Application
 import android.content.ContentValues
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import it.allard.huntcam.camera.Camera
@@ -55,8 +53,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
 import java.io.IOException
 import java.time.LocalDateTime
 
@@ -75,6 +76,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var target: FoundCamera? = null
     private val thumbs = HashMap<String, ImageBitmap>()
     private val shotTimes = HashMap<String, LocalDateTime>()
+
+    /* One transfer at a time: a TrailCam plays a video back to send it. */
+    private val transfer = Mutex()
+    private var previewJob: Job? = null
+    private val previews = File(app.cacheDir, "view")
 
     private val _found = MutableStateFlow<List<FoundCamera>>(emptyList())
     val found: StateFlow<List<FoundCamera>> = _found.asStateFlow()
@@ -120,6 +126,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _pictures = MutableStateFlow(0)
     val pictures: StateFlow<Int> = _pictures.asStateFlow()
 
+    private val _preview = MutableStateFlow<Preview?>(null)
+    val preview: StateFlow<Preview?> = _preview.asStateFlow()
+
     private val _status = MutableStateFlow<CameraStatus?>(null)
     val status: StateFlow<CameraStatus?> = _status.asStateFlow()
 
@@ -129,6 +138,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
+            clearPreviews()
             _arlink.value = ArLinkLibrary.present(app) || try {
                 ArLinkLibrary.importInstalled(app)
             } catch (e: IOException) {
@@ -225,6 +235,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _recordingSince.value = null
         _media.value = null
         _status.value = null
+        closeView()
         thumbs.clear()
         shotTimes.clear()
         connectJob = viewModelScope.launch {
@@ -296,6 +307,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val cam = _camera.value ?: return
         AppLog.i(TAG, "leave ${cam.name} while ${cam.state.value}")
         connectJob?.cancel()
+        closeView()
         viewModelScope.launch {
             cam.disconnect()
             _camera.value = null
@@ -385,7 +397,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         thumbs[file.id]?.let { return it }
         val cam = _camera.value ?: return null
         val bytes = cam.thumbnail(file) ?: return null
-        val img = withContext(Dispatchers.Default) { decodeSmall(bytes) } ?: return null
+        val img = withContext(Dispatchers.Default) { decodeScaled(bytes, THUMB_PX) } ?: return null
         thumbs[file.id] = img
         // The newest picture shows on the camera's card at home.
         val address = target?.device?.address
@@ -410,19 +422,82 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return t
     }
 
-    /** One save at a time, with its progress shown on the file list. */
-    fun download(file: MediaFile) {
+    /** Open [file] full screen: copy it into the cache, then show it. */
+    fun view(file: MediaFile) {
         val cam = _camera.value ?: return
-        if (_saving.value != null) return
-        _saving.value = Saving(file.name, 0)
-        viewModelScope.launch {
+        closeView()
+        _preview.value = Preview(file)
+        previewJob = viewModelScope.launch {
             try {
-                save(cam, file) { pct -> _saving.value = Saving(file.name, pct) }
-                AppLog.i(TAG, "saved ${file.name}")
-                _message.value = getApplication<Application>().getString(R.string.saved, file.name)
+                val local = transfer.withLock { fetch(cam, file) }
+                _preview.update { if (it?.file?.id == file.id) it.copy(percent = 100, local = local) else it }
             } catch (e: IOException) {
-                AppLog.w(TAG, "save ${file.name}", e)
-                _message.value = getApplication<Application>().getString(R.string.err_download, file.name, e.message)
+                AppLog.w(TAG, "view ${file.name}", e)
+                _message.value = getApplication<Application>().getString(R.string.err_open, file.name, e.message)
+                if (_preview.value?.file?.id == file.id) closeView()
+            }
+        }
+    }
+
+    fun closeView() {
+        previewJob?.cancel()
+        previewJob = null
+        _preview.value = null
+        // Under the lock, so a fetch for a file opened since is left alone.
+        viewModelScope.launch(Dispatchers.IO) { transfer.withLock { if (_preview.value == null) clearPreviews() } }
+    }
+
+    /** A file opened full screen: download percentage, -1 when unknown, then its copy. */
+    data class Preview(val file: MediaFile, val percent: Int = 0, val local: File? = null)
+
+    private suspend fun fetch(cam: Camera, file: MediaFile): File = withContext(Dispatchers.IO) {
+        clearPreviews()
+        previews.mkdirs()
+        val name = file.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val part = File(previews, "$name.part")
+        try {
+            part.outputStream().use { out ->
+                cam.download(file, out) { pct ->
+                    _preview.update { if (it?.file?.id == file.id) it.copy(percent = pct) else it }
+                }
+            }
+            val done = File(previews, name)
+            if (!part.renameTo(done)) throw IOException("cannot rename $part")
+            done
+        } catch (e: Exception) {
+            part.delete()
+            throw e
+        }
+    }
+
+    /* Only files written by fetch live there, no directories. */
+    private fun clearPreviews() {
+        previews.listFiles()?.forEach { if (it.isFile) it.delete() }
+    }
+
+    /** Save [files] one after the other, with the progress shown by the gallery. */
+    fun save(files: List<MediaFile>) {
+        val cam = _camera.value ?: return
+        if (_saving.value != null || files.isEmpty()) return
+        _saving.value = Saving(files[0].name, 0)
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            var error: String? = null
+            try {
+                for (f in files) {
+                    try {
+                        transfer.withLock { save(cam, f) { pct -> _saving.value = Saving(f.name, pct) } }
+                        AppLog.i(TAG, "saved ${f.name}")
+                    } catch (e: IOException) {
+                        AppLog.w(TAG, "save ${f.name}", e)
+                        error = app.getString(R.string.err_download, f.name, e.message)
+                    }
+                }
+                _message.value = error ?: if (files.size == 1) {
+                    app.getString(R.string.saved, files[0].name)
+                } else {
+                    app.resources.getQuantityString(R.plurals.saved_count, files.size, files.size)
+                }
             } finally {
                 _saving.value = null
             }
@@ -432,14 +507,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** A save in progress: file name and percentage, -1 when unknown. */
     data class Saving(val name: String, val percent: Int)
 
-    fun delete(file: MediaFile) = command {
-        val ok = it.delete(file)
-        AppLog.i(TAG, "delete ${file.name}: ${if (ok) "ok" else "refused"}")
-        if (ok) {
-            _media.update { list -> list?.filterNot { f -> f.id == file.id } }
-        } else {
-            fail(R.string.err_delete)
+    fun delete(files: List<MediaFile>) = command {
+        val gone = HashSet<String>()
+        for (f in files) {
+            val ok = it.delete(f)
+            AppLog.i(TAG, "delete ${f.name}: ${if (ok) "ok" else "refused"}")
+            if (ok) gone += f.id
         }
+        _media.update { list -> list?.filterNot { f -> f.id in gone } }
+        if (_preview.value?.file?.id in gone) closeView()
+        if (gone.size < files.size) fail(R.string.err_delete)
     }
 
     fun messageShown() {
@@ -487,7 +564,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val uri = resolver.insert(collection, values) ?: throw IOException("cannot create ${file.name}")
         try {
             val out = resolver.openOutputStream(uri) ?: throw IOException("cannot open ${file.name}")
-            out.use { cam.download(file, it, progress) }
+            // The copy made for the viewer saves a second transfer.
+            val cached = _preview.value?.takeIf { it.file.id == file.id }?.local
+            out.use { o ->
+                if (cached != null) cached.inputStream().use { it.copyTo(o) } else cam.download(file, o, progress)
+            }
             values.clear()
             values.put(MediaStore.MediaColumns.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
@@ -514,15 +595,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             "mov" -> "video/quicktime"
             "avi" -> "video/x-msvideo"
             else -> if (photo) "image/jpeg" else "video/mp4"
-        }
-
-        fun decodeSmall(bytes: ByteArray): ImageBitmap? {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-            var sample = 1
-            while (bounds.outWidth / (sample * 2) >= THUMB_PX) sample *= 2
-            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-            return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.asImageBitmap()
         }
     }
 }

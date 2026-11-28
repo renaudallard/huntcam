@@ -76,6 +76,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.allard.huntcam.AppViewModel
 import it.allard.huntcam.R
 import it.allard.huntcam.camera.Camera
+import it.allard.huntcam.camera.CameraInfo
 import it.allard.huntcam.camera.CameraState
 
 /** The tabs of a connected camera, as in TrailCam Go. */
@@ -102,6 +103,24 @@ fun CameraScreen(vm: AppViewModel, cam: Camera) {
         FullScreenLive(vm, cam) { full = false }
         return
     }
+    val preview by vm.preview.collectAsStateWithLifecycle()
+    Box {
+        Tabs(vm, cam, s.info, tab, { tab = it }) { full = true }
+        // Over the tabs rather than instead, so the gallery keeps its place.
+        preview?.let { Viewer(vm, it) }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Tabs(
+    vm: AppViewModel,
+    cam: Camera,
+    info: CameraInfo,
+    tab: Tab,
+    onTab: (Tab) -> Unit,
+    onFullScreen: () -> Unit,
+) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -125,7 +144,7 @@ fun CameraScreen(vm: AppViewModel, cam: Camera) {
                         onClick = {
                             if (tab == Tab.GALLERY && t != Tab.GALLERY) vm.closeGallery()
                             if (t == Tab.GALLERY) vm.openGallery()
-                            tab = t
+                            onTab(t)
                         },
                         icon = { Icon(painterResource(t.icon), contentDescription = null) },
                         label = { Text(stringResource(t.label)) },
@@ -143,9 +162,9 @@ fun CameraScreen(vm: AppViewModel, cam: Camera) {
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
             when (tab) {
-                Tab.LIVE -> LiveTab(vm, cam) { full = true }
+                Tab.LIVE -> LiveTab(vm, cam, onFullScreen)
                 Tab.GALLERY -> GalleryTab(vm)
-                Tab.STATUS -> StatusTab(vm, s.info)
+                Tab.STATUS -> StatusTab(vm, info)
             }
         }
     }

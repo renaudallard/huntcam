@@ -68,11 +68,28 @@
         <item quantity="other">%1$d files</item>
     </plurals>
     <string name="no_files">The SD card is empty.</string>
-    <string name="kind_photo">Photo</string>
     <string name="kind_video">Video</string>
     <string name="save">Save</string>
     <string name="delete">Delete</string>
     <string name="delete_title">Delete from the camera?</string>
+    <plurals name="delete_body">
+        <item quantity="one">%1$d file will be deleted from the SD card.</item>
+        <item quantity="other">%1$d files will be deleted from the SD card.</item>
+    </plurals>
+    <string name="select">Select</string>
+    <string name="select_all">All</string>
+    <string name="file_selected">Selected</string>
+    <plurals name="selected_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="unknown_date">Unknown date</string>
+    <string name="loading">Loading… %1$d%%</string>
+    <string name="loading_unknown">Loading…</string>
+    <plurals name="saved_count">
+        <item quantity="one">Saved %1$d file</item>
+        <item quantity="other">Saved %1$d files</item>
+    </plurals>
     <string name="saved">Saved %1$s</string>
     <string name="saving">Saving %1$s… %2$d%%</string>
     <string name="saving_unknown">Saving %1$s…</string>
@@ -89,5 +106,6 @@
     <string name="err_photo">The camera did not take the photo</string>
     <string name="err_record">The camera refused to record</string>
     <string name="err_download">Could not save %1$s: %2$s</string>
+    <string name="err_open">Could not open %1$s: %2$s</string>
     <string name="err_delete">The camera did not delete the file</string>
 </resources>
