@@ -34,6 +34,8 @@ import it.allard.huntcam.camera.FrameSink
 import it.allard.huntcam.camera.VideoFrame
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.io.File
@@ -53,12 +55,16 @@ internal object ArLink : ArLinkApi.Listener {
     private const val TAG = "arlink"
     private const val COMMAND_TIMEOUT_MS = 30_000L
 
+    // Thumbnails take a second or two; a lost one must not hold the queue long.
+    private const val THUMB_TIMEOUT_MS = 10_000L
+
     @Volatile
     private var api: ArLinkApi? = null
     private val seq = AtomicInteger()
     private val logins = ConcurrentHashMap<Int, CompletableDeferred<Int>>()
     private val replies = ConcurrentHashMap<Int, CompletableDeferred<String>>()
     private val thumbs = ConcurrentHashMap<Pair<Int, Int>, CompletableDeferred<ByteArray>>()
+    private val thumbLock = Mutex()
     private val downloads = ConcurrentHashMap<Pair<Int, Int>, Channel<ByteArray>>()
 
     @Volatile
@@ -131,14 +137,17 @@ internal object ArLink : ArLinkApi.Listener {
         }
     }
 
-    /** Ask for a thumbnail and wait for its data. */
-    suspend fun thumbnail(handle: Int, fileType: Int, dir: Int, num: Int): ByteArray {
+    /**
+     * Ask for a thumbnail and wait for its data. One at a time: asked for
+     * nine at once, a WT09 acknowledged all and sent only seven.
+     */
+    suspend fun thumbnail(handle: Int, fileType: Int, dir: Int, num: Int): ByteArray = thumbLock.withLock {
         val key = dir to num
         val data = CompletableDeferred<ByteArray>()
         thumbs[key] = data
         try {
             command(handle, filesCommand(772, "thumbnailReqs", fileType, dir, num))
-            return withTimeoutOrNull(COMMAND_TIMEOUT_MS) { data.await() }
+            withTimeoutOrNull(THUMB_TIMEOUT_MS) { data.await() }
                 ?: throw IOException("camera sent no thumbnail for $dir/$num")
         } finally {
             thumbs.remove(key)
