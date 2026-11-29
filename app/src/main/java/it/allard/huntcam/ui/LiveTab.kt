@@ -52,6 +52,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -92,6 +93,23 @@ fun LiveTab(vm: AppViewModel, cam: Camera, onFullScreen: () -> Unit) {
         Player(vm, cam, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
         // Live view waits for a save started in the gallery: show it, and let it be stopped.
         SavingBar(saving, vm::cancelSave)
+        // Cameras that shoot themselves have a photo and a video mode, each with its live view.
+        if (!cam.capturesOnPhone) {
+            val mode by vm.mode.collectAsStateWithLifecycle()
+            Row(
+                Modifier.fillMaxWidth().padding(top = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            ) {
+                listOf(CaptureMode.PHOTO to R.string.set_photo, CaptureMode.VIDEO to R.string.set_video).forEach { (m, label) ->
+                    FilterChip(
+                        selected = mode == m,
+                        onClick = { vm.chooseMode(m) },
+                        enabled = !busy && !recording,
+                        label = { Text(stringResource(label)) },
+                    )
+                }
+            }
+        }
         Row(
             Modifier.fillMaxWidth().padding(vertical = 20.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,

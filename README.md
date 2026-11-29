@@ -23,7 +23,9 @@ Early. The protocol code follows what the vendor apps do (see `docs/`).
 3. The camera clock is set from the phone, then live view starts. It
    pauses while the app is in the background.
 4. The camera screen has four tabs, as in TrailCam Go: Live view
-   (record, snap, full screen), Gallery, Status (model, firmware,
+   (photo or video mode on Wildlife cameras, record, snap, full screen;
+   the record button and timer follow the camera, which stops by itself
+   at its set length), Gallery, Status (model, firmware,
    battery, storage, temperature; Wildlife cameras only print their
    temperature on the picture, so it is read from live view) and
    Settings. The gallery shows the camera's files in a grid by day; a

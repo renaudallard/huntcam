@@ -536,6 +536,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun captureName(cam: Camera, ext: String) =
         "${cam.name}_${LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))}.$ext"
 
+    /** Switch the camera to photo or video mode, as its app's mode buttons do. */
+    fun chooseMode(mode: CaptureMode) {
+        if (mode == _mode.value || _recording.value) return
+        command { if (!applyMode(it, mode)) fail(R.string.err_mode) }
+    }
+
     /** Start or stop recording, switching to video mode first when needed. */
     fun toggleRecord() {
         val on = !_recording.value
