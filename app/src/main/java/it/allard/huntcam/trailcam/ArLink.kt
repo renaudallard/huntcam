@@ -383,14 +383,18 @@ internal object ArLink {
     }
 
     private fun dispatch(l: Link, m: ByteArray) {
-        when (msgId(m)) {
+        val id = msgId(m)
+        if ((id == MSG_LIVE || id == MSG_PLAYBACK) && m.size < AvFrame.AV_DATA) {
+            return AppLog.w(TAG, "short frame message $id, ${m.size}B")
+        }
+        when (id) {
             MSG_REPLY -> reply(l, m)
             MSG_LIVE -> live(l, m)
             MSG_PLAYBACK -> playback(l, m)
             MSG_THUMBNAIL -> thumbnailChunk(m)?.let(::onThumbnail)
             MSG_DOWNLOAD -> downloadChunk(m)?.let(::onDownload)
             MSG_EVENT -> event(eventText(m))
-            else -> AppLog.w(TAG, "unknown message ${msgId(m)}, ${m.size}B")
+            else -> AppLog.w(TAG, "unknown message $id, ${m.size}B")
         }
     }
 

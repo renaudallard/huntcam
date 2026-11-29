@@ -126,7 +126,7 @@ internal fun eventText(m: ByteArray): String {
     return String(m, ARLINK_HEADER, end - ARLINK_HEADER, Charsets.UTF_8)
 }
 
-/** The header of a live or played back frame. */
+/** The header of a live or played back frame: [m] holds at least [AV_DATA] bytes. */
 internal class AvFrame(m: ByteArray) {
     val frameSeq = le64(m, 0x14)
     val timestamp = le64(m, 0x1c)
