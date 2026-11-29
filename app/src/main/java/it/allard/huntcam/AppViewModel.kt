@@ -28,6 +28,7 @@
 package it.allard.huntcam
 
 import android.app.Application
+import android.bluetooth.BluetoothManager
 import android.content.ContentValues
 import android.graphics.Bitmap
 import android.location.LocationManager
@@ -282,11 +283,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun connect(found: FoundCamera) = connect(found, auto = false)
 
     /*
-     * What the cameras' apps check first. Without Wi-Fi nothing can work;
+     * What the cameras' apps check first. Without Bluetooth or Wi-Fi nothing can work;
      * location off or a VPN may get in the way, so they only warn.
      */
     private fun preflight(): Boolean {
         val app = getApplication<Application>()
+        // Every camera is woken over Bluetooth first.
+        if (app.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == false) {
+            fail(R.string.err_bluetooth_off)
+            return false
+        }
         val wifi = app.getSystemService(WifiManager::class.java)
         if (wifi != null && !wifi.isWifiEnabled) {
             fail(R.string.err_wifi_off)
