@@ -204,6 +204,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _saved = MutableStateFlow(store.load().sortedByDescending { it.lastConnected })
     val saved: StateFlow<List<SavedCamera>> = _saved.asStateFlow()
 
+    /* The home screen's order: by name, or newest connection first. Kept between runs. */
+    private val ui = app.getSharedPreferences("ui", Application.MODE_PRIVATE)
+    private val _sortByName = MutableStateFlow(ui.getBoolean("sort_by_name", false))
+    val sortByName: StateFlow<Boolean> = _sortByName.asStateFlow()
+
+    fun setSortByName(on: Boolean) {
+        _sortByName.value = on
+        ui.edit { putBoolean("sort_by_name", on) }
+    }
+
     /** Remembered cameras heard lately: address to signal strength. */
     private val _nearby = MutableStateFlow<Map<String, Int>>(emptyMap())
     val nearby: StateFlow<Map<String, Int>> = _nearby.asStateFlow()

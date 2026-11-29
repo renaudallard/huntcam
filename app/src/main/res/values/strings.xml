@@ -65,6 +65,10 @@
     <string name="status_model">Model</string>
     <string name="status_address">Bluetooth address</string>
     <string name="details">Details</string>
+    <string name="search_cameras">Search cameras</string>
+    <string name="sort">Sort</string>
+    <string name="sort_recent">Last connected first</string>
+    <string name="sort_name">By name</string>
     <string name="details_as_of">As of the last connection, %1$s</string>
     <string name="status_firmware">Firmware</string>
     <string name="status_main_battery">Main battery</string>

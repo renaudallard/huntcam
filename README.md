@@ -20,7 +20,8 @@ Early. The protocol code follows what the vendor apps do (see `docs/`).
    camera starts its access point, and Android shows its dialog to join
    it. The whole app is then bound to that network. A remembered camera
    can be renamed on the phone from its card's menu, which also shows
-   what HuntCam knew of it at the last connection.
+   what HuntCam knew of it at the last connection. The list can be
+   searched and sorted by name or by last connection.
 3. The camera clock is set from the phone, then live view starts. It
    pauses while the app is in the background.
 4. The camera screen has four tabs, as in TrailCam Go: Live view

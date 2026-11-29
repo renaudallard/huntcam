@@ -48,7 +48,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -61,6 +63,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -102,6 +105,12 @@ fun HomeScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit, onAdd: (
     val saved by vm.saved.collectAsStateWithLifecycle()
     val nearby by vm.nearby.collectAsStateWithLifecycle()
     val pictures by vm.pictures.collectAsStateWithLifecycle()
+    val sortByName by vm.sortByName.collectAsStateWithLifecycle()
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var sortMenu by remember { mutableStateOf(false) }
+    val shown = saved.filter { c -> query.isBlank() || listOf(c.title, c.model).any { it.contains(query.trim(), ignoreCase = true) } }
+        .let { list -> if (sortByName) list.sortedBy { it.title.lowercase() } else list }
     var forgetting by remember { mutableStateOf<SavedCamera?>(null) }
     var renaming by remember { mutableStateOf<SavedCamera?>(null) }
     var details by remember { mutableStateOf<SavedCamera?>(null) }
@@ -115,9 +124,42 @@ fun HomeScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit, onAdd: (
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.SemiBold) },
+                title = {
+                    if (searching) {
+                        OutlinedTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            singleLine = true,
+                            placeholder = { Text(stringResource(R.string.search_cameras)) },
+                            modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
+                        )
+                    } else {
+                        Text(stringResource(R.string.app_name), fontWeight = FontWeight.SemiBold)
+                    }
+                },
                 actions = {
                     if (granted && saved.isNotEmpty()) {
+                        IconButton(onClick = {
+                            searching = !searching
+                            query = ""
+                        }) {
+                            Icon(if (searching) Icons.Filled.Close else Icons.Filled.Search, stringResource(R.string.search_cameras))
+                        }
+                        Box {
+                            IconButton(onClick = { sortMenu = true }) { Icon(painterResource(R.drawable.ic_sort), stringResource(R.string.sort)) }
+                            DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                                listOf(false to R.string.sort_recent, true to R.string.sort_name).forEach { (byName, label) ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(label)) },
+                                        leadingIcon = { RadioButton(selected = sortByName == byName, onClick = null) },
+                                        onClick = {
+                                            vm.setSortByName(byName)
+                                            sortMenu = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
                         IconButton(onClick = onAdd) {
                             Icon(Icons.Filled.Add, stringResource(R.string.add_device))
                         }
@@ -142,7 +184,7 @@ fun HomeScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit, onAdd: (
                     contentPadding = PaddingValues(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    items(saved, key = { it.address }) { cam ->
+                    items(shown, key = { it.address }) { cam ->
                         CameraCard(
                             cam = cam,
                             picture = vm.picture(cam),
