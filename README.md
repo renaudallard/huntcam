@@ -32,13 +32,10 @@ Saved files go to `Pictures/HuntCam` and `Movies/HuntCam`.
 
 ## TrailCam Go cameras
 
-These cameras speak a proprietary P2P protocol that only TrailCam Go's
-native library, `libArLink.so`, implements. That library is not
-HuntCam's to redistribute, so HuntCam takes it from the user's own copy
-of TrailCam Go: from the installed app when there is one, otherwise from
-an APK or XAPK file picked on the scan screen. It is kept read-only in
-the app's private storage and loaded at runtime; the Java side it binds
-to is `com.xlink.arlink.ArLinkApi`.
+These cameras speak the CS2 PPPP peer to peer protocol carrying
+TrailCam Go's ArLink messages, which TrailCam Go does in a native
+library. HuntCam implements the protocol itself, so TrailCam Go is not
+needed; `docs/arlink-protocol.md` describes it.
 
 ## Logs
 

@@ -64,6 +64,11 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // AppLog goes to android.util.Log, a stub on the JVM: let it do nothing.
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 androidComponents {

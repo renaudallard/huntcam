@@ -82,7 +82,6 @@ class TrailCamCamera(
 
     override suspend fun connect() {
         try {
-            if (!ArLink.load(context)) throw IOException("TrailCam Go library missing")
             set(CameraState.Connecting(Step.BLUETOOTH))
             val ap = TrailCamBle(context, device).wake()
             set(CameraState.Connecting(Step.WAKING))
@@ -93,7 +92,7 @@ class TrailCamCamera(
 
             set(CameraState.Connecting(Step.SYNC))
             ArLink.onDisconnect = { h -> if (h == handle) onLinkLost() }
-            handle = ArLink.login(LAN_UID, PASSWORD, CONN_LAN, LOGIN_TIMEOUT_S, 0, 0)
+            handle = ArLink.login(LAN_UID, PASSWORD, LOGIN_TIMEOUT_S)
             val info = ArLink.command(handle, JSONObject().put("cmdId", CMD_GET_INFO))
             set(
                 CameraState.Connected(
@@ -325,7 +324,6 @@ class TrailCamCamera(
         // user changed the camera password in TrailCam Go.
         const val LAN_UID = "LBCS-000000-CCCJJ"
         const val PASSWORD = "admin"
-        const val CONN_LAN = 1
         const val LOGIN_TIMEOUT_S = 15
 
         // TrailCam Go waits this long after BLE before joining the access point.

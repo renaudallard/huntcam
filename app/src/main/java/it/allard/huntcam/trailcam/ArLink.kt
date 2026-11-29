@@ -25,21 +25,22 @@
  * THE POSSIBILITY OF SUCH DAMAGES.
  */
 
+
 package it.allard.huntcam.trailcam
 
-import android.content.Context
-import com.xlink.arlink.ArLinkApi
 import it.allard.huntcam.AppLog
 import it.allard.huntcam.camera.FrameSink
 import it.allard.huntcam.camera.VideoFrame
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
-import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.util.Calendar
@@ -48,23 +49,43 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 
 /**
- * Coroutine face of libArLink: login, JSON commands matched to their
- * replies by sequence number, thumbnails, downloads and live frames. The
- * library is process wide, so this is a singleton. A camera that does not
- * answer in time is an IOException, never a silent cancellation.
+ * TrailCam Go's ArLink protocol over a PPPP session: login, JSON commands
+ * matched to their replies by sequence number, thumbnails, downloads,
+ * live and played back frames. One camera at a time, so a singleton. A
+ * camera that does not answer in time is an IOException, never a silent
+ * cancellation.
  */
-internal object ArLink : ArLinkApi.Listener {
+internal object ArLink {
     private const val TAG = "arlink"
     private const val COMMAND_TIMEOUT_MS = 30_000L
 
     // Thumbnails take a second or two; a lost one must not hold the queue long.
     private const val THUMB_TIMEOUT_MS = 10_000L
 
-    @Volatile
-    private var api: ArLinkApi? = null
+    // After the PPPP handshake the camera says "ACK" on channel 0.
+    private const val ACK_TIMEOUT_MS = 5_000L
+    private val ACK = "ACK".toByteArray(Charsets.US_ASCII)
+
+    private const val HEARTBEAT_MS = 3_000L
+    private const val CMD_LOGIN = 0
+    private const val CMD_HEARTBEAT = 525
+    private const val CMD_START_PLAYBACK = 769
+    private const val CMD_STOP_PLAYBACK = 770
+    private const val CMD_PLAYBACK_CONTROL = 771
+
+    // Heartbeats count from here so their replies never match a command.
+    private const val HEARTBEAT_SEQ = 0x10000
+
+    private const val CH_COMMAND = 0
+    private val READ_CHANNELS = intArrayOf(0, 1, 2, 3, 4, 6)
+
+    private val handles = AtomicInteger()
     private val seq = AtomicInteger()
+
+    @Volatile
+    private var link: Link? = null
     private val logins = ConcurrentHashMap<Int, CompletableDeferred<Int>>()
-    private val replies = ConcurrentHashMap<Int, CompletableDeferred<String>>()
+    private val replies = ConcurrentHashMap<Int, CompletableDeferred<JSONObject>>()
     private val thumbs = ConcurrentHashMap<Pair<Int, Int>, CompletableDeferred<ByteArray>>()
     private val thumbLock = Mutex()
     private val downloads = ConcurrentHashMap<Pair<Int, Int>, Channel<Chunk>>()
@@ -78,24 +99,52 @@ internal object ArLink : ArLinkApi.Listener {
 
     private var framesSeen = 0
 
-    /** Load the user's copy of the library once. False when it is missing. */
-    @Synchronized
-    fun load(context: Context): Boolean {
-        if (api != null) return true
-        val f = ArLinkLibrary.file(context)
-        if (!f.isFile && !ArLinkLibrary.importInstalled(context)) return false
-        // The library needs the C++ runtime HuntCam ships for libVLC.
-        System.loadLibrary("c++_shared")
-        val a = ArLinkApi.load(f.path, this)
-        a.setLogPath(File(context.getExternalFilesDir(null) ?: context.filesDir, "arlink.log").path, 5 * 1024 * 1024)
-        AppLog.i(TAG, "loaded ${a.getSdkVersion()}, init ${a.init()}")
-        api = a
-        return true
+    /** One logged in camera: its PPPP session and the threads reading it. */
+    private class Link(val handle: Int) {
+        lateinit var session: PpppSession
+
+        @Volatile
+        var token = 0L
+
+        @Volatile
+        var ended = false
+
+        // Live frames are dropped from a damaged one until the next keyframe.
+        @Volatile
+        var needKey = false
+
+        // Played back frames are dropped from a start command until its start frame.
+        @Volatile
+        var waitStart = false
+        val heartbeats = AtomicInteger(HEARTBEAT_SEQ)
+
+        fun close() {
+            if (::session.isInitialized) session.close()
+        }
     }
 
-    /** Log in to a camera, returning its session handle. */
-    suspend fun login(uid: String, pwd: String, connType: Int, timeoutS: Int, a: Int, b: Int): Int {
-        val lib = api ?: throw IOException("ArLink not loaded")
+    /** Log in to the camera [uid] on the local network, returning a session handle. */
+    suspend fun login(uid: String, pwd: String, timeoutS: Int): Int {
+        val did = Did.parse(uid)
+        val deadline = System.nanoTime() / 1_000_000 + timeoutS * 1000L
+        fun left() = deadline - System.nanoTime() / 1_000_000
+        val l = Link(handles.incrementAndGet())
+        while (true) {
+            if (left() <= 0) throw IOException("camera did not answer the login")
+            // Until the login is under way, a dropped session is only a retry.
+            val s = PpppSession.connect(did, left(), onLost = { why -> if (link === l) lost(l, why) })
+            val ack = withTimeoutOrNull(minOf(ACK_TIMEOUT_MS, left())) {
+                runInterruptible(Dispatchers.IO) { s.input(CH_COMMAND).readExactly(ACK.size) }
+            }
+            if (ack != null && ack.contentEquals(ACK)) {
+                l.session = s
+                break
+            }
+            AppLog.w(TAG, "no ACK from $did, retrying")
+            s.close()
+        }
+        link = l
+        for (ch in READ_CHANNELS) daemon("arlink-$ch") { readLoop(l, ch) }
         val s = seq.incrementAndGet()
         val result = CompletableDeferred<Int>()
         logins[s] = result
@@ -103,45 +152,77 @@ internal object ArLink : ArLinkApi.Listener {
             // The camera's clock is set from the phone's local time.
             val c = Calendar.getInstance()
             val offset = c.get(Calendar.ZONE_OFFSET) + c.get(Calendar.DST_OFFSET)
-            val local = ((System.currentTimeMillis() + offset) / 1000).toInt()
-            val handle = lib.logIn(uid, pwd, s, connType, local, timeoutS, a, b)
-            AppLog.i(TAG, "logIn $uid pwd ${AppLog.secret(pwd)} type $connType seq $s -> handle $handle")
-            if (handle < 0) throw IOException("login refused ($handle)")
-            val err = withTimeoutOrNull((timeoutS + 5) * 1000L) { result.await() }
+            val local = (System.currentTimeMillis() + offset) / 1000
+            val json = JSONObject().put("cmdId", CMD_LOGIN).put("usrName", "admin").put("password", pwd)
+                .put("needVideo", 0).put("needAudio", 0).put("utcTime", local).put("supportHeartBeat", true)
+            AppLog.i(TAG, "login seq $s to $did, password ${AppLog.secret(pwd)}")
+            l.session.write(CH_COMMAND, commandMessage(json.toString(), s))
+            val err = withTimeoutOrNull(maxOf(left(), COMMAND_TIMEOUT_MS)) { result.await() }
                 ?: throw IOException("camera did not answer the login")
             if (err == -2) throw IOException("wrong camera password")
             if (err != 0) throw IOException("login failed ($err)")
-            return handle
+        } catch (e: Exception) {
+            if (link === l) logout(l.handle) else l.close()
+            throw e
         } finally {
             logins.remove(s)
         }
+        daemon("arlink-heartbeat") { heartbeat(l) }
+        return l.handle
     }
 
     fun logout(handle: Int) {
-        AppLog.i(TAG, "logOut $handle -> ${api?.logOut(handle)}")
-        // Nothing more will come: fail what still waits instead of timing out.
+        val l = link?.takeIf { it.handle == handle } ?: return
+        link = null
+        l.ended = true
+        AppLog.i(TAG, "logout $handle")
+        l.close()
+        failWaiting()
+    }
+
+    /** The camera went away: tell the camera layer, unless we logged out. */
+    private fun lost(l: Link, why: String) {
+        if (l.ended) return
+        l.ended = true
+        if (link === l) link = null
+        AppLog.w(TAG, "disconnected handle ${l.handle}: $why")
+        l.close()
+        failWaiting()
+        onDisconnect?.invoke(l.handle)
+    }
+
+    // Nothing more will come: fail what still waits instead of timing out.
+    private fun failWaiting() {
         val gone = IOException("camera disconnected")
+        logins.values.forEach { it.complete(-1) }
+        replies.values.forEach { it.completeExceptionally(gone) }
         downloads.values.forEach { it.close(gone) }
         thumbs.values.forEach { it.completeExceptionally(gone) }
         playbacks.values.forEach { it.fail(gone) }
         playbacks.clear()
     }
 
+    private fun current(handle: Int): Link =
+        link?.takeIf { it.handle == handle && !it.ended } ?: throw IOException("camera not connected")
+
     /** Send [json] and return the camera's JSON reply. */
     suspend fun command(handle: Int, json: JSONObject, timeoutMs: Long = COMMAND_TIMEOUT_MS): JSONObject {
-        val lib = api ?: throw IOException("ArLink not loaded")
+        val l = current(handle)
         val s = seq.incrementAndGet()
-        val reply = CompletableDeferred<String>()
+        val reply = CompletableDeferred<JSONObject>()
         replies[s] = reply
         try {
             val text = json.toString()
-            val rc = lib.sendCommand(handle, text, text.length, s)
-            AppLog.i(TAG, "send seq $s rc $rc: $text")
-            if (rc < 0) throw IOException("send failed ($rc)")
+            // The camera checks the token its login reply gave.
+            if (!json.has("token")) json.put("token", l.token)
+            val cmd = json.optInt("cmdId")
+            if (cmd == CMD_START_PLAYBACK) l.waitStart = true
+            l.session.write(CH_COMMAND, commandMessage(json.toString(), s))
+            AppLog.i(TAG, "send seq $s: $text")
             val answer = withTimeoutOrNull(timeoutMs) { reply.await() }
-                ?: throw IOException("camera did not answer command ${json.optInt("cmdId")}")
-            AppLog.i(TAG, "reply seq $s: ${answer.take(600)}")
-            return JSONObject(answer)
+                ?: throw IOException("camera did not answer command $cmd")
+            AppLog.i(TAG, "reply seq $s: ${answer.toString().take(600)}")
+            return answer
         } finally {
             replies.remove(s)
         }
@@ -164,7 +245,6 @@ internal object ArLink : ArLinkApi.Listener {
         }
     }
 
-    /** Download one file into [out], chunk by chunk as the camera sends it. */
     /**
      * Download one file into [out], chunk by chunk as the camera sends it,
      * telling [progress] the percentage done.
@@ -204,7 +284,7 @@ internal object ArLink : ArLinkApi.Listener {
 
     private class Chunk(val data: ByteArray, val index: Int, val total: Int)
 
-    /** Receives one recorded video played back, on the library's threads. */
+    /** Receives one recorded video played back, on the reading thread. */
     interface PlaybackSink {
         fun video(data: ByteArray, len: Int, hevc: Boolean, key: Boolean, width: Int, height: Int, ms: Long)
 
@@ -229,8 +309,8 @@ internal object ArLink : ArLinkApi.Listener {
         try {
             val r = command(
                 handle,
-                JSONObject().put("cmdId", 769).put("fileType", fileType).put("dirNum", dir).put("mediaNum", num)
-                    .put("sessionNo", session),
+                JSONObject().put("cmdId", CMD_START_PLAYBACK).put("fileType", fileType).put("dirNum", dir)
+                    .put("mediaNum", num).put("sessionNo", session),
             )
             val ret = r.optInt("startPbRet", -1)
             if (ret != 0) throw IOException("camera refused to play $dir/$num ($ret)")
@@ -245,96 +325,161 @@ internal object ArLink : ArLinkApi.Listener {
 
     suspend fun stopPlayback(handle: Int, session: Int) {
         playbacks.remove(session)
-        command(handle, JSONObject().put("cmdId", 770))
+        command(handle, JSONObject().put("cmdId", CMD_STOP_PLAYBACK))
     }
 
     private fun filesCommand(cmd: Int, list: String, fileType: Int, dir: Int, num: Int) = JSONObject()
         .put("cmdId", cmd)
         .put(list, JSONArray().put(JSONObject().put("fileType", fileType).put("dirNum", dir).put("mediaNum", num)))
 
-    /* Library callbacks, on its own threads. */
-
-    override fun onLoginResult(handle: Int, errCode: Int, seq: Int) {
-        AppLog.i(TAG, "onLoginResult handle $handle err $errCode seq $seq")
-        logins[seq]?.complete(errCode)
+    fun resetFrameLog() {
+        framesSeen = 0
     }
 
-    override fun onCmdResult(handle: Int, errCode: Int, json: ByteArray?, seq: Int) {
-        val r = replies[seq] ?: return AppLog.w(TAG, "unexpected reply seq $seq err $errCode")
-        if (errCode != 0) {
-            AppLog.w(TAG, "command seq $seq error $errCode")
-            r.completeExceptionally(IOException("camera error $errCode"))
-        } else {
-            r.complete(String(json ?: ByteArray(0), Charsets.UTF_8))
+    /* The camera's side, one thread per channel. */
+
+    private fun heartbeat(l: Link) {
+        try {
+            while (!l.ended) {
+                Thread.sleep(HEARTBEAT_MS)
+                if (l.ended) break
+                val text = JSONObject().put("cmdId", CMD_HEARTBEAT).toString()
+                l.session.write(CH_COMMAND, commandMessage(text, l.heartbeats.incrementAndGet()))
+            }
+        } catch (_: InterruptedException) {
+        } catch (e: IOException) {
+            if (!l.ended) AppLog.w(TAG, "heartbeat stopped: ${e.message}")
         }
     }
 
-    override fun onEvent(handle: Int, json: ByteArray?, seq: Int) {
-        AppLog.i(TAG, "event handle $handle: ${String(json ?: ByteArray(0), Charsets.UTF_8)}")
+    private fun daemon(name: String, body: () -> Unit) {
+        Thread(body, name).apply {
+            isDaemon = true
+            start()
+        }
     }
 
-    override fun onDisconnected(handle: Int) {
-        AppLog.w(TAG, "disconnected handle $handle")
-        onDisconnect?.invoke(handle)
+    private fun readLoop(l: Link, ch: Int) {
+        val reader = ArLinkReader(l.session.input(ch))
+        try {
+            while (!l.ended) dispatch(l, reader.next())
+        } catch (e: IOException) {
+            if (!l.ended) lost(l, "channel $ch: ${e.message}")
+        }
     }
 
-    override fun onVideo(
-        handle: Int, data: ByteArray?, len: Int, codec: Int, ts: Long, seq: Int,
-        keyFrame: Int, width: Int, height: Int,
-    ) {
-        if (data == null || len <= 0 || len > data.size) return
+    private fun dispatch(l: Link, m: ByteArray) {
+        when (msgId(m)) {
+            MSG_REPLY -> reply(l, m)
+            MSG_LIVE -> live(l, m)
+            MSG_PLAYBACK -> playback(l, m)
+            MSG_THUMBNAIL -> thumbnailChunk(m)?.let(::onThumbnail)
+            MSG_DOWNLOAD -> downloadChunk(m)?.let(::onDownload)
+            MSG_EVENT -> AppLog.i(TAG, "event: ${eventText(m)}")
+            else -> AppLog.w(TAG, "unknown message ${msgId(m)}, ${m.size}B")
+        }
+    }
+
+    private fun reply(l: Link, m: ByteArray) {
+        val s = msgSeq(m)
+        val text = replyText(m) ?: return AppLog.w(TAG, "undecodable reply seq $s")
+        val json = try {
+            JSONObject(text)
+        } catch (e: JSONException) {
+            return AppLog.w(TAG, "bad reply seq $s: ${text.take(200)}")
+        }
+        val cmd = json.optInt("cmdId", -1)
+        if (cmd == CMD_LOGIN) {
+            if (json.has("token")) l.token = json.optLong("token") and 0xFFFFFFFFL
+            // The camera's result codes, as the vendor library reports them.
+            val err = when (json.optInt("result", 0)) {
+                0 -> 0
+                -1 -> -2
+                -2 -> -3
+                else -> -1
+            }
+            AppLog.i(TAG, "login reply seq $s: result ${json.opt("result")}")
+            logins[s]?.complete(err)
+            return
+        }
+        if (cmd == CMD_HEARTBEAT) return
+        val r = replies[s] ?: return AppLog.w(TAG, "unexpected reply seq $s: ${text.take(200)}")
+        // A reply without result is only good for playback control.
+        val ok = if (json.has("result")) {
+            json.optInt("result", -1) == 0
+        } else {
+            cmd == CMD_PLAYBACK_CONTROL && json.optInt("pbCmdRet", 1) in -1..0
+        }
+        if (ok) r.complete(json) else r.completeExceptionally(IOException("camera refused command $cmd: ${text.take(200)}"))
+    }
+
+    private fun live(l: Link, m: ByteArray) {
+        val f = AvFrame(m)
+        if (!f.valid) return
+        val n = f.videoLen + f.audioLen
+        unsealAv(m, AvFrame.AV_DATA, n)
+        if (n > 0 && !f.tailMatches(m)) {
+            l.needKey = true
+            return AppLog.w(TAG, "damaged live frame ${f.frameSeq}")
+        }
+        if (l.needKey) {
+            if (f.videoLen == 0 || !f.key) return
+            l.needKey = false
+        }
+        if (f.videoLen == 0) return
+        val video = m.copyOfRange(AvFrame.AV_DATA, AvFrame.AV_DATA + f.videoLen)
+        val hevc = sniffHevc(video, video.size, f.hevcFlag)
         // The first frames and every 300th show what the camera really sends.
         if (framesSeen++ % 300 == 0) {
             AppLog.i(
                 TAG,
-                "frame ${framesSeen - 1}: ${len}B codec $codec ts $ts seq $seq key $keyFrame ${width}x$height",
+                "frame ${framesSeen - 1}: ${f.videoLen}B ${if (hevc) "H.265" else "H.264"} ts ${f.timestamp / 1000} " +
+                    "seq ${f.frameSeq} key ${f.key} ${f.width}x${f.height}, audio ${f.audioLen}B",
             )
         }
-        sink?.onFrame(VideoFrame(data, len, codec == 1, keyFrame == 1, width, height))
+        sink?.onFrame(VideoFrame(video, video.size, hevc, f.key, f.width, f.height))
     }
 
-    override fun onThumbnail(
-        handle: Int, devId: String?, dirNum: Int, mediaNum: Int, mediaId: Int, size: Int, data: ByteArray?,
-    ) {
-        AppLog.i(TAG, "thumbnail $dirNum/$mediaNum id $mediaId ${size}B of ${data?.size}B")
-        // The library hands over its whole 512 KB buffer.
-        if (data != null && size in 1..data.size) thumbs[dirNum to mediaNum]?.complete(data.copyOf(size))
+    private fun playback(l: Link, m: ByteArray) {
+        val f = AvFrame(m)
+        if (!f.valid) return
+        val n = f.videoLen + f.audioLen
+        if (f.encrypted) unsealAv(m, AvFrame.AV_DATA, n)
+        if (f.checked && n >= 4 && !f.tailMatches(m)) return AppLog.w(TAG, "damaged playback frame ${f.frameSeq}")
+        if (l.waitStart) {
+            if (f.frameType == FRAME_START) l.waitStart = false
+            return
+        }
+        val sink = playbacks[f.session] ?: return
+        when (f.frameType) {
+            FRAME_START -> return
+            FRAME_END -> {
+                AppLog.i(TAG, "playback session ${f.session} ended")
+                sink.end()
+                return
+            }
+        }
+        // The vendor library passes playback timestamps on as they come: milliseconds.
+        if (f.audioLen > 0) {
+            val at = AvFrame.AV_DATA + f.videoLen
+            sink.audio(m.copyOfRange(at, at + f.audioLen), f.audioLen, f.timestamp)
+        }
+        if (f.videoLen > 0) {
+            val video = m.copyOfRange(AvFrame.AV_DATA, AvFrame.AV_DATA + f.videoLen)
+            sink.video(video, video.size, sniffHevc(video, video.size, f.hevcFlag), f.key, f.width, f.height, f.timestamp)
+        }
     }
 
-    override fun onDownload(
-        handle: Int, devId: String?, dirNum: Int, mediaNum: Int, mediaId: Int, len: Int, data: ByteArray?,
-        total: Int, index: Int,
-    ) {
-        val ch = downloads[dirNum to mediaNum]
-            ?: return AppLog.w(TAG, "download data for $dirNum/$mediaNum nobody asked for")
-        if (data != null && len in 1..data.size) ch.trySend(Chunk(data.copyOf(len), index, total))
+    private fun onThumbnail(c: FileChunk) {
+        AppLog.i(TAG, "thumbnail ${c.dirNum}/${c.mediaNum} id ${c.mediaId} ${c.data.size}B")
+        thumbs[c.dirNum to c.mediaNum]?.complete(c.data)
+    }
+
+    private fun onDownload(c: FileChunk) {
+        val ch = downloads[c.dirNum to c.mediaNum]
+            ?: return AppLog.w(TAG, "download data for ${c.dirNum}/${c.mediaNum} nobody asked for")
+        if (c.data.isNotEmpty()) ch.trySend(Chunk(c.data, c.index, c.total))
         // A single packet when total is 0, else the last index closes it.
-        if (total <= 0 || index >= total - 1) ch.close()
-    }
-
-    override fun onPlaybackVideo(
-        handle: Int, data: ByteArray?, len: Int, codec: Int, ts: Long, seq: Int, frameType: Int, width: Int,
-        height: Int, session: Int, seekSeq: Int,
-    ) {
-        val sink = playbacks[session] ?: return
-        if (data == null || len <= 0 || len > data.size) return
-        sink.video(data, len, codec == 1, frameType == 1, width, height, ts)
-    }
-
-    override fun onPlaybackAudio(
-        handle: Int, data: ByteArray?, len: Int, codec: Int, ts: Long, seq: Int, session: Int, seekSeq: Int,
-    ) {
-        val sink = playbacks[session] ?: return
-        if (data == null || len <= 0 || len > data.size) return
-        sink.audio(data, len, ts)
-    }
-
-    override fun onPlaybackEnd(handle: Int, session: Int, seekSeq: Int) {
-        AppLog.i(TAG, "playback session $session ended")
-        playbacks[session]?.end()
-    }
-
-    fun resetFrameLog() {
-        framesSeen = 0
+        if (c.total <= 0 || c.index >= c.total - 1) ch.close()
     }
 }

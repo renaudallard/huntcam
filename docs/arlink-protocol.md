@@ -4,64 +4,93 @@ Taken from TrailCam Go 2.10.12 (`com.xlink.trailcamgo`), decompiled with
 jadx 1.5.7. Obfuscated class names are from that build and will change in
 other versions.
 
-## Native layer
+## Wire protocol
 
-`libArLink.so` (arm64-v8a) wraps the CS2 PPPP P2P SDK. It binds to the
-Java class `com/xlink/arlink/ArLinkApi` by name and has no Android package
-or signature check. Its only dependencies are liblog, libc++_shared, libc,
-libm and libdl.
+TrailCam Go speaks to its cameras through its native library,
+`libArLink.so`: the CS2 PPPP peer to peer protocol, carrying xlink's
+ArLink messages. HuntCam implements both in Kotlin (`trailcam/Pppp.kt`,
+`trailcam/ArLinkWire.kt`, `trailcam/ArLink.kt`). This was worked out from
+a decompilation of the library and checked against a WT09.
 
-Native methods:
+### PPPP on the LAN
 
-| Method | Notes |
-|---|---|
-| `int init()` | |
-| `int logIn(String uid, String pwd, int seq, int connType, int localTimeSec, int timeoutS, int a, int b)` | returns a session handle, result comes in `onLoginResult` |
-| `int logOut(int handle)` | |
-| `int sendCommand(int handle, String json, int len, int seq)` | reply comes in `onCmdResult` with the same seq |
-| `int sendTalkData(int handle, byte[] data, int len, int a, int b)` | two-way audio |
-| `int sendOtaData(int handle, byte[] data, int, int, int, int, byte[], int)` | firmware upload |
-| `int[] YUV420P2ARGB8888(byte[] yuv, int w, int h)` | |
-| `String getSdkVersion()` | |
-| `setLogPath(String, int)`, `setLogsPath(String)`, `setP2pApiLogPath(String)` | |
+Every datagram is `F1`, a type byte and the payload length (u16 big
+endian). Nothing is encrypted: Wi-Fi cameras use no P2P key.
 
-Login calls seen:
+1. The phone broadcasts LAN_SEARCH (`F1 30 00 00`) to UDP port 32108
+   every 100 ms, on each interface's broadcast address and on
+   255.255.255.255.
+2. The camera (192.168.43.1 on its own access point) answers from its
+   session port with PUNCH_PKT (type `41`), whose 20 byte payload is its
+   device id: prefix (8 bytes, NUL padded), serial (u32 big endian),
+   check code (8 bytes). Wi-Fi cameras all use `LBCS-000000-CCCJJ`:
+   `F1 41 00 14 4C 42 43 53 00 00 00 00 00 00 00 00 43 43 43 4A 4A 00 00 00`.
+3. The phone sends the same PUNCH_PKT back to that address; the camera
+   confirms with P2P_RDY (type `42`, same payload), a few times.
+4. The camera then sends `ACK` (3 bytes) on channel 0.
 
-* Wi-Fi camera: `uid = "LBCS-000000-CCCJJ"`, `pwd = "admin"` (user editable),
-  `connType = 1`, `timeoutS = 15`, `a = 0`, `b = 0` (`DevSetupDialog`)
-* 4G camera: `uid = p2pUUID`, `pwd = p2pPwd` from the cloud account,
-  `connType = 4`, `timeoutS = 30`, `a = 1`, `b = 1`
+Data goes in DRW packets (type `D0`): `D1`, channel (0 to 7), sequence
+number (u16 big endian), at most 1024 bytes. Each channel is a byte
+stream in each direction with its own sequence from 0. DRW_ACK (type
+`D1`) lists what arrived: `D1`, channel, count (u16, under 82), then the
+sequence numbers. Every DRW is acknowledged, repeats included, within
+10 ms or as soon as 17 are pending. ALIVE (`E0`) goes out after a second
+without traffic and is answered with `E1`; about 7 s of silence ends the
+session. CLOSE (`F0`) is sent once. Each side also sends
+`F1 D1 00 06 D1 07 00 01 AA AA` once at the start, which lets the other
+use a larger send window.
 
-`a` and `b` are not identified. `localTimeSec` is the phone's local time
-in seconds (UTC plus zone and DST offsets).
+### ArLink messages
 
-Static callbacks the library calls by name:
+Each message starts with `ARTEMIS\0` and three u32 little endian
+fields: message id, sequence number, payload length.
 
-| Callback | JNI signature |
-|---|---|
-| `onLoginResult(handle, errCode, seq)` | `(III)V` |
-| `onCmdResult(handle, errCode, byte[] json, seq)` | `(II[BI)V` |
-| `onEvent(handle, byte[] json, seq)` | `(I[BI)V` |
-| `onDisconnected(handle)` | `(I)V` |
-| `OnVideo_RecvData(handle, data, len, codec, ts, frameType, ?, w, h)` | `(I[BIIJIIII)V` |
-| `OnAudio_RecvData(handle, data, len, ?, ts, ?)` | `(I[BIIJI)V` |
-| `OnPBVideo_RecvData(...)` | `(I[BIIJIIIIII)V` |
-| `OnPBAudio_RecvData(...)` | `(I[BIIJIII)V` |
-| `OnPBSeek(handle, pbSession, ts, seq)` | `(IIJI)V` |
-| `OnPBEnd(handle, pbSession, reason)` | `(III)V` |
-| `OnThumbnail_RecvData(handle, name, ...)` | `(ILjava/lang/String;IIII[B)V` |
-| `OnFileDownload_RecvData(handle, name, ...)` | `(ILjava/lang/String;IIII[BII)V` |
-| `OnOtaResult(handle, result)` | `(II)V` |
+| Channel | Message id | Content |
+|---|---|---|
+| 0 | 2, 3 | JSON commands and their replies |
+| 1 | 0 | live frames |
+| 2 | 4 | played back frames |
+| 3 | 5 | file downloads |
+| 4 | 8 | thumbnails |
+| 6 | 9 | events, plain NUL terminated JSON |
 
-The meaning of the video callback arguments is inferred from how
-`widgets/l2` uses them: video is H.264 or H.265 fed to MediaCodec, audio
-is AAC at 16 kHz. `errCode -2` on login means wrong password.
+Commands and replies are AES-128-CBC with the key `xs38nul7cqf7m1va`
+and a zero IV, zero padded to 16 bytes, then base64 followed by a NUL.
+A WT09 pads its replies with more zeros after that NUL. A reply carries
+the sequence number of its command. `result` 0 means success; for 771
+`pbCmdRet` stands in when `result` is missing.
+
+Login is the first command, sent by the client itself:
+`{"cmdId":0,"usrName":"admin","password":"...","needVideo":0,"needAudio":0,"utcTime":<local seconds>,"supportHeartBeat":true}`.
+Its reply `result` is 0 when accepted and -1 for a wrong password; its
+`token` is added as `"token"` to every later command. After login the
+client sends `{"cmdId":525}` every 3 s, sequence numbers from 65537,
+without the token.
+
+Live and played back frames have a 0x80 byte header (offsets from the
+start of the message): frame number (u64) at 0x14, timestamp (i64,
+microseconds live, milliseconds when played back) at 0x1c, video length
+at 0x24, audio length at 0x28, keyframe flag at 0x2c, width at 0x30,
+height at 0x34, frame type at 0x3c (2 start, 3 seek, 4 end of a
+playback), playback session at 0x44, encrypted flag (byte) at 0x48,
+H.265 flag (byte) at 0x49, a copy of the last 4 media bytes at 0x56,
+whether to check that copy (byte) at 0x5a, seek number at 0x5b. Video
+then audio follow at 0x80. The first 96 bytes of every 4 KiB of media
+are AES-CBC encrypted with the same key, each with a fresh zero IV; live
+frames are always encrypted.
+
+Thumbnails and downloads have a 0x5c byte header: device id (32 bytes)
+at 0x14, dirNum (u16) at 0x34, mediaNum (u16) at 0x36, size (u32) at
+0x38. A thumbnail has the media id at 0x3c. A download repeats its last
+8 bytes at 0x3c and has the media id at 0x44, the chunk count at 0x48
+and the chunk index at 0x49 (bytes). A WT09 sends a 1.8 MB photo as one
+message.
 
 ## Commands
 
-Every command is a JSON object with a `cmdId` field, sent with
-`sendCommand`. Most replies carry a result field (`cmdRet`, `delRet`,
-`formatRet`, ...).
+Every command is a JSON object with a `cmdId` field. Most replies also
+carry a command specific result field (`cmdRet`, `delRet`, `formatRet`,
+...).
 
 ### Device
 
@@ -111,7 +140,7 @@ Every command is a JSON object with a `cmdId` field, sent with
 | 257 | stop talk | none |
 | 523 | change stream | `streamType` (used on 4G live view) |
 
-Frames arrive in `OnVideo_RecvData` and `OnAudio_RecvData`.
+Frames arrive on channel 1.
 
 ### Capture
 
@@ -128,8 +157,8 @@ Files are addressed by `fileType`, `dirNum`, `mediaNum`.
 | cmdId | Name | Request fields | Reply fields |
 |---|---|---|---|
 | 768 | list media | see below | `getMediaListRet`, `mediaFiles[]`, `totalCount`, `hasMore`, ... |
-| 772 | get thumbnails | `thumbnailReqs[] {fileType, dirNum, mediaNum}` | data in `OnThumbnail_RecvData` |
-| 1285 | download files | `downloadReqs[] {fileType, dirNum, mediaNum}` | data in `OnFileDownload_RecvData` |
+| 772 | get thumbnails | `thumbnailReqs[] {fileType, dirNum, mediaNum}` | data on channel 4 |
+| 1285 | download files | `downloadReqs[] {fileType, dirNum, mediaNum}` | data on channel 3 |
 | 773 | delete file | `fileType`, `dirNum`, `mediaNum` | `delRet` |
 
 768 request, by `queryType` (`LIST` if omitted):
@@ -154,7 +183,7 @@ replies use `dateBuckets`, `hours[].typeCounts`, `temperatureBuckets`,
 | 770 | stop playback | none | |
 | 771 | playback control | `pbCmd` (0 seek, 1 pause, 2 resume), `seekTime` and `seekSeq` for seek, `seq` | `pbCmdRet`, `seekActualTime`, `seekSeq` |
 
-Frames arrive in `OnPBVideo_RecvData` and `OnPBAudio_RecvData`.
+Frames arrive on channel 2.
 
 ### PTZ models
 
@@ -172,7 +201,7 @@ Reply: `cmdRet`.
 
 ## Events
 
-`onEvent` delivers JSON with `evtId`:
+Events carry `evtId`:
 
 | evtId | Meaning |
 |---|---|
@@ -221,15 +250,15 @@ earlier connection (HuntCam does not cache).
 ### Wi-Fi and login
 
 Close BLE, wait 5 s, join the access point with `WifiNetworkSpecifier`
-(SSID, BSSID, WPA2 passphrase), bind the process to it. Then
-`logIn("LBCS-000000-CCCJJ", "admin", seq, 1, localTimeSec, 15, 0, 0)`;
-the native library finds the camera on the LAN itself. First command
-`{"cmdId":512}`. There is no keepalive at the Java level and no BLE
-sleep command; disconnecting is `logOut` and unbinding.
+(SSID, BSSID, WPA2 passphrase), bind the process to it. Then find the
+camera and log in as above (password `admin` unless changed in TrailCam
+Go); TrailCam Go gives up after 15 s. First command `{"cmdId":512}`.
+There is no BLE sleep command; disconnecting is a PPPP CLOSE and
+unbinding.
 
-On the WT09: join about 23 s, login 0.7 s, `258` answers
-`{"errorMsg":"Success","result":0,"cmdId":258}`, then H.264 1280x720 at
-about 25 fps arrives in `OnVideo_RecvData` with codec 0.
+On the WT09: join about 14 s, then the PPPP handshake and the login take
+0.3 s; `258` answers `{"errorMsg":"Success","result":0,"cmdId":258}`,
+then H.264 1280x720 at about 21 fps arrives on channel 1.
 
 ### Saving files
 
@@ -241,17 +270,15 @@ into an MP4, and HuntCam does the same with MediaMuxer:
 1. `{"cmdId":769,"fileType":1,"dirNum":..,"mediaNum":..,"sessionNo":N}`
    with a fresh random N in 10000..99999; the reply has `startPbRet` (0
    is fine), `totalFrame` and `totalTime` (ms).
-2. `OnPBVideo_RecvData(handle, data, len, codec, ts, seq, frameType,
-   width, height, session, seekSeq)`: Annex B, codec 1 H.265 else H.264,
-   frameType 1 for keyframes, ts in ms. The parameter sets come in band
-   with keyframes. Frames starting `00 00 00 01 01` are dropped by the
-   app.
-3. `OnPBAudio_RecvData(handle, data, len, codec, ts, seq, session,
-   seekSeq)`: ADTS AAC LC, 16 kHz, mono.
-4. `OnPBEnd(handle, session, seekSeq)` closes the file, then `770`.
+2. Frames come on channel 2, those before a start frame (type 2) belong
+   to an earlier playback. Video is Annex B with the parameter sets in
+   band with keyframes; frames starting `00 00 00 01 01` are dropped by
+   the app. Audio is ADTS AAC LC, 16 kHz, mono.
+3. A frame of type 4 ends the playback, then `770`.
 
 Playback for saving is not paced: a 7.7 s WT09 clip (193 frames, H.264
-1280x720 with AAC) arrived in 1.2 s.
+1280x720 with AAC) arrived in 1.2 s, a 30 s 4K one (880 frames, 36 MB)
+in 9 s.
 
 Paging of `768`: a WT09 sends neither `hasMore` nor `totalCount`.
 TrailCam Go asks for no page after an empty one, else follows `hasMore`
