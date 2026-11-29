@@ -92,6 +92,21 @@ sealed interface Setting {
         override val enabled: Boolean = true,
     ) : Setting
 
+    /**
+     * A code or password that is never shown: typed twice to set it, or
+     * turned off, which sends an empty value. [pattern] is what it may be,
+     * [warning] what a forgotten one costs.
+     */
+    data class Secret(
+        override val key: String,
+        override val label: Label,
+        val on: Boolean,
+        val pattern: Regex,
+        val hint: Label,
+        val warning: Label,
+        override val enabled: Boolean = true,
+    ) : Setting
+
     /** Something done once, like formatting the card, after the user confirms [question]. */
     data class Action(
         override val key: String,

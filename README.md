@@ -36,8 +36,10 @@ Early. The protocol code follows what the vendor apps do (see `docs/`).
    several to save or delete at once. Chips filter photos or videos, and
    files already saved to the phone carry a mark. Settings lists what the camera's
    own app offers, greying out what the current mode makes pointless;
-   formatting the card and restoring defaults ask first. Camera
-   passwords, screen lock codes and firmware updates are left out. A
+   formatting the card and restoring defaults ask first. On TrailCam Go
+   cameras the screen unlock code and the app access password can be
+   set, typed twice after a warning: a forgotten one takes a factory
+   reset. Wildlife cameras offer no way to set their access code. A
    low camera battery, or one about to give out, shows as a message.
 5. Leaving the camera screen, after a confirmation, turns the camera's
    Wi-Fi off. A link that drops is joined again by itself; when the

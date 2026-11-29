@@ -363,7 +363,22 @@ class TrailCamCamera(
 
     override suspend fun status(): CameraStatus = deviceStatus(cmd(CMD_GET_INFO))
 
-    override suspend fun settings(): List<Setting> = trailCamSettings(cmd(CMD_GET_INFO))
+    override suspend fun settings(): List<Setting> = trailCamSettings(cmd(CMD_GET_INFO), password() != PASSWORD)
+
+    private fun password() = passwords.getString(device.address, null) ?: PASSWORD
+
+    /*
+     * 514 changes the login password; off puts the default back. The new
+     * one is kept at once, or the next login would be refused.
+     */
+    private suspend fun changePassword(value: String): Boolean {
+        val new = value.ifEmpty { PASSWORD }
+        val r = cmd(CMD_PASSWORD, JSONObject().put("oldPsw", password()).put("newPsw", new))
+        if (r.optInt("changePswRet", -1) != 0) return false
+        passwords.edit { if (new == PASSWORD) remove(device.address) else putString(device.address, new) }
+        AppLog.i(TAG, "app access password ${if (new == PASSWORD) "back to the default" else "changed"}")
+        return true
+    }
 
     /* A refusal comes back as an IOException from the link: report it as false. */
     override suspend fun changeSetting(key: String, value: String): Boolean = try {
@@ -371,6 +386,7 @@ class TrailCamCamera(
             TC_FORMAT -> cmd(CMD_FORMAT).optInt("formatRet", -1) == 0
             TC_RESET -> cmd(CMD_RESET).let { true }
             TC_SYNC -> cmd(CMD_SET_INFO, JSONObject().put("utcTime", localSeconds())).let { true }
+            TC_APP_PASSWORD -> changePassword(value)
             else -> trailCamChange(key, value)?.let { cmd(CMD_SET_INFO, it); true } ?: false
         }
     } catch (e: IOException) {
@@ -529,6 +545,7 @@ class TrailCamCamera(
         const val EVT_POWER_OFF = 3
         const val EVT_BATTERY_LOW = 4
         const val CMD_SET_INFO = 513
+        const val CMD_PASSWORD = 514
         const val CMD_RESET = 517
         const val CMD_FORMAT = 518
         const val CMD_START_AV = 258

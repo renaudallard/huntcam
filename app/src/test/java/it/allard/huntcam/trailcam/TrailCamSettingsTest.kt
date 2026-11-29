@@ -52,10 +52,27 @@ class TrailCamSettingsTest {
                 "picResolution", "continuousShootCnt", "videoResolution", "recordDuration", "recordAudio",
                 "workTimeOnOff", TC_WORK_START, TC_WORK_END, "dateFormat", "timeFormat", TC_SYNC, "recordMode",
                 "languageCode", "micVol", "spkVol", "infraRedLum", "osdInfoEnable", "WiFiLedEnable",
-                TC_FORMAT, TC_RESET,
+                TC_UNLOCK, TC_APP_PASSWORD, TC_FORMAT, TC_RESET,
             ),
             settings.map { it.key },
         )
+    }
+
+    @Test
+    fun security() {
+        val lock = settings.first { it.key == TC_UNLOCK } as Setting.Secret
+        assertFalse(lock.on)
+        assertFalse((settings.first { it.key == TC_APP_PASSWORD } as Setting.Secret).on)
+        assertTrue((trailCamSettings(wt09, passwordSet = true).first { it.key == TC_APP_PASSWORD } as Setting.Secret).on)
+        val code = trailCamChange(TC_UNLOCK, "1209")!!
+        assertEquals(1, code.getInt("securityCodeOnOff"))
+        assertEquals(listOf(1, 2, 0, 9), (0..3).map { code.getInt("secureCode$it") })
+        val off = trailCamChange(TC_UNLOCK, "")!!
+        assertEquals(0, off.getInt("securityCodeOnOff"))
+        assertEquals(1, off.length())
+        assertNull(trailCamChange(TC_UNLOCK, "12a9"))
+        assertNull(trailCamChange(TC_UNLOCK, "123"))
+        assertEquals("a", trailCamChange(TC_UNLOCK_CHARS, "a1b2")!!.getString("charsecureCode0"))
     }
 
     @Test

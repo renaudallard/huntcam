@@ -49,6 +49,9 @@ internal const val TC_WORK_END = "workTimeEnd"
 internal const val TC_SYNC = "syncTime"
 internal const val TC_FORMAT = "format"
 internal const val TC_RESET = "reset"
+internal const val TC_UNLOCK = "unlockCode"
+internal const val TC_UNLOCK_CHARS = "unlockChars"
+internal const val TC_APP_PASSWORD = "appPassword"
 
 /** picResolution codes in TrailCam Go's order. */
 private val PICTURES = listOf(
@@ -83,7 +86,8 @@ private fun duration(s: Int): Label = when {
     else -> Label.Plural(R.plurals.set_seconds, s)
 }
 
-internal fun trailCamSettings(o: JSONObject): List<Setting> {
+/** [passwordSet] when the camera's app access password is not the default one. */
+internal fun trailCamSettings(o: JSONObject, passwordSet: Boolean = false): List<Setting> {
     val cap = o.optJSONObject("capability") ?: JSONObject()
     fun has(k: String) = o.has(k) && !o.isNull(k)
     fun int(k: String): Int? = if (has(k)) o.optInt(k) else null
@@ -221,6 +225,20 @@ internal fun trailCamSettings(o: JSONObject): List<Setting> {
     if (supports("supportScreenOnOff")) {
         out += choice("AppConnectScreenEnable", res(R.string.set_screen), offOn, flag("AppConnectScreenEnable"))
     }
+    // Security, as TrailCam Go has it: the camera's own keypad lock, then the login password.
+    if (supports("supportLockScreen")) {
+        val chars = supports("supportcharacterpasswords")
+        out += Setting.Secret(
+            if (chars) TC_UNLOCK_CHARS else TC_UNLOCK, res(R.string.set_unlock_code), int("secureCodeOnOff") == 1,
+            if (chars) Regex("[0-9a-z]{4}") else Regex("[0-9]{4}"),
+            res(if (chars) R.string.set_unlock_chars_hint else R.string.set_unlock_digits_hint),
+            res(R.string.set_unlock_warning),
+        )
+    }
+    out += Setting.Secret(
+        TC_APP_PASSWORD, res(R.string.set_app_password), passwordSet, Regex("[^\\s]{1,63}"),
+        res(R.string.set_app_password_hint), res(R.string.set_app_password_warning),
+    )
     out += Setting.Action(TC_FORMAT, res(R.string.set_format), res(R.string.set_format_question))
     out += Setting.Action(TC_RESET, res(R.string.set_defaults), res(R.string.set_defaults_question))
     return out
@@ -233,6 +251,19 @@ internal fun trailCamSettings(o: JSONObject): List<Setting> {
  */
 internal fun trailCamChange(key: String, value: String): JSONObject? {
     if (key == "languageCode") return if (value.matches(Regex("[a-z]{2}"))) JSONObject().put(key, value) else null
+    // Written as securityCodeOnOff though 512 reads secureCodeOnOff, as TrailCam Go does.
+    if (key == TC_UNLOCK || key == TC_UNLOCK_CHARS) {
+        val o = JSONObject().put("securityCodeOnOff", if (value.isEmpty()) 0 else 1)
+        if (value.isEmpty()) return o
+        if (key == TC_UNLOCK) {
+            if (!value.matches(Regex("[0-9]{4}"))) return null
+            value.forEachIndexed { i, c -> o.put("secureCode$i", c - '0') }
+        } else {
+            if (!value.matches(Regex("[0-9a-z]{4}"))) return null
+            value.forEachIndexed { i, c -> o.put("charsecureCode$i", c.toString()) }
+        }
+        return o
+    }
     val v = value.toIntOrNull() ?: return null
     return when (key) {
         TC_WORK_START -> JSONObject().put("workTimeStartHour", v / 60).put("workTimeStartMin", v % 60)

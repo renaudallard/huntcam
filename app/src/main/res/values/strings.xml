@@ -164,6 +164,17 @@
     </plurals>
     <string name="set_format">Format SD card</string>
     <string name="set_format_question">Format the SD card? Every file on it is erased.</string>
+    <string name="set_unlock_code">Camera screen unlock code</string>
+    <string name="set_unlock_digits_hint">4 digits</string>
+    <string name="set_unlock_chars_hint">4 characters, digits or lowercase letters</string>
+    <string name="set_unlock_warning">The camera will ask for this code on its own screen. If you forget it, only a factory reset of the camera removes it.</string>
+    <string name="set_app_password">App access password</string>
+    <string name="set_app_password_hint">Up to 63 characters, no spaces</string>
+    <string name="set_app_password_warning">Apps will need this password to connect, HuntCam keeps it on this phone. If you forget it, only a factory reset of the camera removes it.</string>
+    <string name="secret_new">New</string>
+    <string name="secret_again">Again</string>
+    <string name="secret_mismatch">The two do not match</string>
+    <string name="secret_off">Turn it off</string>
     <string name="set_defaults">Default settings</string>
     <string name="set_defaults_question">Restore the camera\'s default settings?</string>
     <string name="set_period">Period capture</string>

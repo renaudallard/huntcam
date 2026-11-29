@@ -62,6 +62,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -130,6 +131,7 @@ private fun valueText(s: Setting): String? = when (s) {
     is Setting.Time -> s.value?.let { timeText(it, s.style) } ?: stringResource(R.string.unknown)
     is Setting.Number -> s.value?.toString() ?: stringResource(R.string.unknown)
     is Setting.Text -> s.value
+    is Setting.Secret -> stringResource(if (s.on) R.string.set_on else R.string.set_off)
     is Setting.Action -> null
 }
 
@@ -205,6 +207,7 @@ private fun SettingDialog(s: Setting, onCancel: () -> Unit, onDone: (String) -> 
                 dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) } },
             )
         }
+        is Setting.Secret -> SecretDialog(s, onCancel, onDone)
         is Setting.Action -> AlertDialog(
             onDismissRequest = onCancel,
             title = { Text(s.label.text()) },
@@ -213,6 +216,52 @@ private fun SettingDialog(s: Setting, onCancel: () -> Unit, onDone: (String) -> 
             dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) } },
         )
     }
+}
+
+/** A new code typed twice, never shown, or the code turned off; what forgetting it costs comes first. */
+@Composable
+private fun SecretDialog(s: Setting.Secret, onCancel: () -> Unit, onDone: (String) -> Unit) {
+    var first by rememberSaveable { mutableStateOf("") }
+    var again by rememberSaveable { mutableStateOf("") }
+    val valid = s.pattern.matches(first)
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(s.label.text()) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(s.warning.text(), style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    value = first,
+                    onValueChange = { first = it },
+                    label = { Text(stringResource(R.string.secret_new)) },
+                    singleLine = true,
+                    isError = first.isNotEmpty() && !valid,
+                    supportingText = { Text(s.hint.text()) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                )
+                OutlinedTextField(
+                    value = again,
+                    onValueChange = { again = it },
+                    label = { Text(stringResource(R.string.secret_again)) },
+                    singleLine = true,
+                    isError = again.isNotEmpty() && again != first,
+                    supportingText = if (again.isNotEmpty() && again != first) {
+                        { Text(stringResource(R.string.secret_mismatch)) }
+                    } else {
+                        null
+                    },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                )
+                if (s.on) TextButton(onClick = { onDone("") }) { Text(stringResource(R.string.secret_off)) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onDone(first) }, enabled = valid && again == first) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /** Hours, minutes and seconds as the style has them, kept within the camera's limits. */
