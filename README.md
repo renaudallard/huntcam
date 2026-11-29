@@ -39,7 +39,9 @@ Early. The protocol code follows what the vendor apps do (see `docs/`).
    formatting the card and restoring defaults ask first. On TrailCam Go
    cameras the screen unlock code and the app access password can be
    set, typed twice after a warning: a forgotten one takes a factory
-   reset. Wildlife cameras offer no way to set their access code. A
+   reset. Wildlife cameras offer no way to set their access code.
+   TrailCam Go cameras that take firmware over Wi-Fi get a firmware
+   update from a file on the phone (the WT09 does not, so it is untried). A
    low camera battery, or one about to give out, shows as a message.
 5. Leaving the camera screen, after a confirmation, turns the camera's
    Wi-Fi off. A link that drops is joined again by itself; when the

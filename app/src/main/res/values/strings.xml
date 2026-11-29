@@ -175,6 +175,17 @@
     <string name="secret_again">Again</string>
     <string name="secret_mismatch">The two do not match</string>
     <string name="secret_off">Turn it off</string>
+    <string name="firmware_update">Update firmware</string>
+    <string name="firmware_hint">From a firmware file for this camera on the phone</string>
+    <string name="firmware_confirm_title">Update the camera firmware?</string>
+    <string name="firmware_confirm">%1$s, %2$s. Use only a file made for this camera model: nothing checks it, and a wrong one can leave the camera unusable. Keep the camera close and powered; sending takes up to a minute, then the camera installs it and restarts.</string>
+    <string name="firmware_progress_title">Updating firmware</string>
+    <string name="firmware_sent">Sent: %1$d%%</string>
+    <string name="firmware_applied">Taken by the camera: %1$d%%</string>
+    <string name="firmware_done">Firmware sent. The camera installs it and restarts.</string>
+    <string name="firmware_failed">Firmware update failed: %1$s</string>
+    <string name="firmware_unreadable">Could not read that file</string>
+    <string name="firmware_bad_size">That file is empty or too large to be firmware</string>
     <string name="set_defaults">Default settings</string>
     <string name="set_defaults_question">Restore the camera\'s default settings?</string>
     <string name="set_period">Period capture</string>

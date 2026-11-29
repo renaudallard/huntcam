@@ -226,6 +226,9 @@ internal class PpppSession(
 
     fun input(channel: Int): InputStream = inputs[channel]
 
+    /** Packets of [channel] waiting or in flight, not yet acknowledged. */
+    fun unacked(channel: Int): Int = synchronized(lock) { tx[channel].queued.size + tx[channel].inFlight.size }
+
     /** Queue [data] on [channel], cut into DRW packets. */
     fun write(channel: Int, data: ByteArray) {
         synchronized(lock) {

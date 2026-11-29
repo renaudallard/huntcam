@@ -123,6 +123,18 @@ interface Camera {
     fun savedName(file: MediaFile): String = file.name
 
     suspend fun delete(file: MediaFile): Boolean
+
+    /** The camera takes a firmware image over Wi-Fi, see [updateFirmware]. */
+    val canUpdateFirmware: Boolean get() = false
+
+    /**
+     * Send firmware [image] to the camera, telling [progress] the
+     * percentage sent and the percentage the camera took. Returns once the
+     * camera confirmed it; the link may be gone after, either way.
+     */
+    suspend fun updateFirmware(image: ByteArray, progress: (sent: Int, applied: Int) -> Unit) {
+        throw IOException("not supported")
+    }
 }
 
 /** One encoded video frame, Annex B, H.264 or H.265. */

@@ -35,6 +35,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -155,6 +157,29 @@ class ArLinkWireTest {
         assertEquals(9, msgSeq(r.next()))
         // Too large for a frame: skipped up to the next message.
         assertEquals(11, msgSeq(r.next()))
+    }
+
+    @Test
+    fun firmwareChunks() {
+        val image = ByteArray(OTA_CHUNK + 5) { it.toByte() }
+        val last = otaMessage(image, 2, 2)
+        assertEquals(MSG_OTA, msgId(last))
+        assertEquals(1, msgSeq(last))
+        assertEquals(0xcc + 5, last.size)
+        val le = ByteBuffer.wrap(last).order(ByteOrder.LITTLE_ENDIAN)
+        assertEquals(0xb8 + 5, le.getInt(0x10))
+        assertEquals("AA_BB_CC", String(last, 0x14, 8, Charsets.US_ASCII))
+        assertEquals(0, last[0x14 + 8].toInt())
+        assertEquals(image.size, le.getInt(0x94))
+        assertEquals(2, le.getInt(0x98))
+        assertEquals(2, le.getInt(0x9c))
+        assertEquals(5, le.getInt(0xa0))
+        // A short chunk's tail: its bytes, then zeros.
+        assertArrayEquals(image.copyOfRange(OTA_CHUNK, OTA_CHUNK + 5) + ByteArray(3), last.copyOfRange(0xa4, 0xac))
+        assertArrayEquals(image.copyOfRange(OTA_CHUNK, OTA_CHUNK + 5), last.copyOfRange(0xcc, last.size))
+        val first = otaMessage(image, 1, 2)
+        assertEquals(0xcc + OTA_CHUNK, first.size)
+        assertArrayEquals(image.copyOfRange(OTA_CHUNK - 8, OTA_CHUNK), first.copyOfRange(0xa4, 0xac))
     }
 
     @Test

@@ -34,10 +34,12 @@ import android.graphics.Bitmap
 import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Environment
-import android.util.LruCache
 import android.provider.MediaStore
+import android.provider.OpenableColumns
+import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
@@ -73,8 +75,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.io.OutputStream
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -665,6 +669,75 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** A firmware file picked on the phone, waiting for the user's go. */
+    data class FirmwareFile(val name: String, val image: ByteArray)
+
+    /** A firmware update under way: percentage sent and percentage the camera took. */
+    data class FirmwareUpdate(val sent: Int, val applied: Int)
+
+    private val _firmwareFile = MutableStateFlow<FirmwareFile?>(null)
+    val firmwareFile: StateFlow<FirmwareFile?> = _firmwareFile.asStateFlow()
+    private val _firmware = MutableStateFlow<FirmwareUpdate?>(null)
+    val firmware: StateFlow<FirmwareUpdate?> = _firmware.asStateFlow()
+    private var firmwareJob: Job? = null
+
+    fun pickFirmware(uri: Uri) {
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val file = withContext(Dispatchers.IO) {
+                try {
+                    val resolver = app.contentResolver
+                    val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                        if (c.moveToFirst()) c.getString(0) else null
+                    } ?: uri.lastPathSegment.orEmpty()
+                    val image = resolver.openInputStream(uri)?.use { readAtMost(it, FIRMWARE_MAX) } ?: throw IOException("cannot read $name")
+                    FirmwareFile(name, image)
+                } catch (e: IOException) {
+                    AppLog.w(TAG, "firmware file", e)
+                    null
+                }
+            }
+            when {
+                file == null -> fail(R.string.firmware_unreadable)
+                file.image.isEmpty() || file.image.size > FIRMWARE_MAX -> fail(R.string.firmware_bad_size)
+                else -> _firmwareFile.value = file
+            }
+        }
+    }
+
+    fun dropFirmware() {
+        _firmwareFile.value = null
+    }
+
+    /* The link is gone after an update, done or not: the camera restarts, or HuntCam aborted it. */
+    fun updateFirmware() {
+        val cam = _camera.value ?: return
+        val file = _firmwareFile.value ?: return
+        _firmwareFile.value = null
+        if (_firmware.value != null) return
+        AppLog.i(TAG, "firmware update with ${file.name}, ${file.image.size}B")
+        _firmware.value = FirmwareUpdate(0, 0)
+        firmwareJob = viewModelScope.launch {
+            val app = getApplication<Application>()
+            try {
+                exclusive { cam.updateFirmware(file.image) { s, a -> _firmware.value = FirmwareUpdate(s, a) } }
+                _message.value = app.getString(R.string.firmware_done)
+            } catch (e: CardException) {
+                fail(cardText(e))
+            } catch (e: IOException) {
+                AppLog.w(TAG, "firmware update", e)
+                _message.value = app.getString(R.string.firmware_failed, e.message)
+            } finally {
+                _firmware.value = null
+                leave()
+            }
+        }
+    }
+
+    fun cancelFirmware() {
+        firmwareJob?.cancel()
+    }
+
     /** Hear the camera's live sound, or stop. */
     fun toggleSound() {
         val on = !_sound.value
@@ -1057,6 +1130,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val TAG = "ui"
         const val THUMB_PX = 320
 
+        // Camera firmware images are a few MB; anything this big is not one.
+        const val FIRMWARE_MAX = 64 * 1024 * 1024
+
         // A full card would otherwise keep every thumbnail in memory.
         const val THUMB_CACHE_BYTES = 48 * 1024 * 1024
 
@@ -1068,4 +1144,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             else -> if (photo) "image/jpeg" else "video/mp4"
         }
     }
+}
+
+/* At most [max] + 1 bytes of [input], so a caller can tell it was longer. */
+private fun readAtMost(input: InputStream, max: Int): ByteArray {
+    val out = ByteArrayOutputStream()
+    val buf = ByteArray(65_536)
+    while (out.size() <= max) {
+        val n = input.read(buf)
+        if (n < 0) break
+        out.write(buf, 0, n)
+    }
+    return out.toByteArray()
 }

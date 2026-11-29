@@ -41,6 +41,7 @@ import it.allard.huntcam.camera.CameraState.Step
 import it.allard.huntcam.camera.CameraStatus
 import it.allard.huntcam.camera.CameraWifi
 import it.allard.huntcam.camera.CaptureMode
+import it.allard.huntcam.camera.CardException
 import it.allard.huntcam.camera.FrameSink
 import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
@@ -59,6 +60,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -121,6 +123,7 @@ class TrailCamCamera(
             handle = login()
             val info = ArLink.command(handle, JSONObject().put("cmdId", CMD_GET_INFO))
             model = info.optString("modelName")
+            otaSupported = info.optJSONObject("capability")?.optBoolean("supportotaupgrade", false) == true
             set(
                 CameraState.Connected(
                     CameraInfo(
@@ -160,6 +163,11 @@ class TrailCamCamera(
             EVT_BATTERY -> changes.tryEmit(Unit)
             EVT_POWER_OFF -> warnings.tryEmit(Alert.POWER_OFF_SOON)
             EVT_BATTERY_LOW -> warnings.tryEmit(Alert.BATTERY_LOW)
+            // Only rising values count, as TrailCam Go has it.
+            EVT_OTA -> otaApplied?.let { p ->
+                val v = e.optInt("progressPercent", -1)
+                if (v in 0..100 && v > p.value) p.value = v
+            }
         }
     }
 
@@ -363,6 +371,61 @@ class TrailCamCamera(
 
     override suspend fun status(): CameraStatus = deviceStatus(cmd(CMD_GET_INFO))
 
+    /* The camera says whether it takes firmware over Wi-Fi; a WT09 does not. */
+    @Volatile
+    private var otaSupported = false
+    override val canUpdateFirmware: Boolean get() = otaSupported
+
+    @Volatile
+    private var otaApplied: MutableStateFlow<Int>? = null
+
+    /*
+     * As TrailCam Go does: 1293, the image in chunks, then wait for the
+     * camera to report 100 %, all within a minute. Anything short of that
+     * sends 1294 and drops the link; the camera then needs a new connection.
+     */
+    override suspend fun updateFirmware(image: ByteArray, progress: (sent: Int, applied: Int) -> Unit) {
+        val applied = MutableStateFlow(0)
+        otaApplied = applied
+        var done = false
+        try {
+            val ret = cmd(CMD_OTA_START).optInt("cmdRet", Int.MIN_VALUE)
+            AppLog.i(TAG, "firmware update start: $ret")
+            when (ret) {
+                0 -> {}
+                -1 -> throw CardException(full = false)
+                -2 -> throw IOException("camera battery too low")
+                -3 -> throw CardException(full = true)
+                else -> throw IOException("camera refused the update ($ret)")
+            }
+            var sent = 0
+            val finished = withTimeoutOrNull(OTA_MS) {
+                ArLink.sendFirmware(handle, image) { sent = it; progress(sent, applied.value) }
+                applied.first { v ->
+                    progress(sent, v)
+                    v >= 100
+                }
+            }
+            if (finished == null) throw IOException("the camera did not confirm the update in time")
+            done = true
+            AppLog.i(TAG, "firmware update done")
+        } finally {
+            otaApplied = null
+            if (!done) {
+                withContext(NonCancellable) {
+                    withTimeoutOrNull(5_000) {
+                        try {
+                            cmd(CMD_OTA_END, JSONObject().put("otaStatus", -1))
+                        } catch (e: IOException) {
+                            AppLog.w(TAG, "firmware update abort", e)
+                        }
+                    }
+                    close()
+                }
+            }
+        }
+    }
+
     override suspend fun settings(): List<Setting> = trailCamSettings(cmd(CMD_GET_INFO), password() != PASSWORD)
 
     private fun password() = passwords.getString(device.address, null) ?: PASSWORD
@@ -544,6 +607,12 @@ class TrailCamCamera(
         const val EVT_BATTERY = 2
         const val EVT_POWER_OFF = 3
         const val EVT_BATTERY_LOW = 4
+        const val EVT_OTA = 6
+        const val CMD_OTA_START = 1293
+        const val CMD_OTA_END = 1294
+
+        // TrailCam Go gives sending and the camera's confirmation one minute.
+        const val OTA_MS = 60_000L
         const val CMD_SET_INFO = 513
         const val CMD_PASSWORD = 514
         const val CMD_RESET = 517

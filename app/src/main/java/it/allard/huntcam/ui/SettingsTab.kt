@@ -28,6 +28,9 @@
 
 package it.allard.huntcam.ui
 
+import android.text.format.Formatter
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -59,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
@@ -77,8 +81,10 @@ import it.allard.huntcam.camera.TimeStyle
 fun SettingsTab(vm: AppViewModel) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
+    val camera by vm.camera.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<Setting?>(null) }
-    Column(Modifier.fillMaxSize()) {
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::pickFirmware) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         val list = settings
         if (list != null && list.isEmpty()) {
@@ -94,7 +100,7 @@ fun SettingsTab(vm: AppViewModel) {
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 modifier = Modifier.padding(12.dp).fillMaxWidth(),
             ) {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
+                Column {
                     list.forEachIndexed { i, s ->
                         if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                         SettingRow(s, enabled = s.enabled && !busy) { editing = s }
@@ -102,7 +108,25 @@ fun SettingsTab(vm: AppViewModel) {
                 }
             }
         }
+        // Only for cameras that say they take firmware over Wi-Fi.
+        if (camera?.canUpdateFirmware == true && settings != null) {
+            Card(
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                modifier = Modifier.padding(horizontal = 12.dp).fillMaxWidth(),
+            ) {
+                Column(Modifier.fillMaxWidth().clickable(enabled = !busy) { pick.launch(arrayOf("*/*")) }.padding(16.dp)) {
+                    Text(stringResource(R.string.firmware_update))
+                    Text(
+                        stringResource(R.string.firmware_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
     }
+    FirmwareDialogs(vm)
     editing?.let { s ->
         SettingDialog(s, onCancel = { editing = null }) { value ->
             editing = null
@@ -214,6 +238,38 @@ private fun SettingDialog(s: Setting, onCancel: () -> Unit, onDone: (String) -> 
             text = { Text(s.question.text()) },
             confirmButton = { TextButton(onClick = { onDone("1") }) { Text(stringResource(R.string.ok)) } },
             dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+/** The go ahead for a picked firmware file, then the update's progress with a way out. */
+@Composable
+private fun FirmwareDialogs(vm: AppViewModel) {
+    val file by vm.firmwareFile.collectAsStateWithLifecycle()
+    val update by vm.firmware.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    file?.let { f ->
+        AlertDialog(
+            onDismissRequest = vm::dropFirmware,
+            title = { Text(stringResource(R.string.firmware_confirm_title)) },
+            text = { Text(stringResource(R.string.firmware_confirm, f.name, Formatter.formatShortFileSize(context, f.image.size.toLong()))) },
+            confirmButton = { TextButton(onClick = vm::updateFirmware) { Text(stringResource(R.string.firmware_update)) } },
+            dismissButton = { TextButton(onClick = vm::dropFirmware) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    update?.let { u ->
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text(stringResource(R.string.firmware_progress_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.firmware_sent, u.sent))
+                    LinearProgressIndicator(progress = { u.sent / 100f }, modifier = Modifier.fillMaxWidth())
+                    Text(stringResource(R.string.firmware_applied, u.applied))
+                    LinearProgressIndicator(progress = { u.applied / 100f }, modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = { TextButton(onClick = vm::cancelFirmware) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

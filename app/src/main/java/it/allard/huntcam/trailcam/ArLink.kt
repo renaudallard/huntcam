@@ -36,6 +36,7 @@ import it.allard.huntcam.camera.VideoFrame
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -76,11 +77,18 @@ internal object ArLink {
     private const val CMD_START_PLAYBACK = 769
     private const val CMD_STOP_PLAYBACK = 770
     private const val CMD_PLAYBACK_CONTROL = 771
+    private const val CMD_OTA_START = 1293
+    private const val CMD_OTA_END = 1294
 
     // Heartbeats count from here so their replies never match a command.
     private const val HEARTBEAT_SEQ = 0x10000
 
     private const val CH_COMMAND = 0
+    private const val CH_OTA = 1
+
+    // TrailCam Go's library writes while less than 256 KiB wait, and gives up after 5 s without progress.
+    private const val OTA_WAITING = 256
+    private const val OTA_STALL_MS = 5_000L
     private val READ_CHANNELS = intArrayOf(0, 1, 2, 3, 4, 6)
 
     private val handles = AtomicInteger()
@@ -311,6 +319,37 @@ internal object ArLink {
 
     private class Chunk(val data: ByteArray, val index: Int, val total: Int)
 
+    /**
+     * Send a firmware [image] after the camera agreed to 1293, telling
+     * [onSent] the percentage sent; returns once the camera acknowledged it all.
+     */
+    suspend fun sendFirmware(handle: Int, image: ByteArray, onSent: (Int) -> Unit) {
+        val l = link?.takeIf { it.handle == handle } ?: throw IOException("not connected")
+        val total = (image.size + OTA_CHUNK - 1) / OTA_CHUNK
+        AppLog.i(TAG, "firmware ${image.size}B in $total chunks")
+        for (index in 1..total) {
+            drain(l, OTA_WAITING)
+            l.session.write(CH_OTA, otaMessage(image, index, total))
+            onSent(index * 100 / total)
+        }
+        drain(l, 0)
+        AppLog.i(TAG, "firmware sent")
+    }
+
+    /* Wait until at most [max] packets wait on the OTA channel, failing when it stops moving. */
+    private suspend fun drain(l: Link, max: Int) {
+        var left = l.session.unacked(CH_OTA)
+        var moved = System.nanoTime()
+        while (left > max) {
+            if (l.ended) throw IOException("camera disconnected")
+            delay(10)
+            val now = l.session.unacked(CH_OTA)
+            if (now < left) moved = System.nanoTime()
+            if ((System.nanoTime() - moved) / 1_000_000 > OTA_STALL_MS) throw IOException("firmware upload stalled")
+            left = now
+        }
+    }
+
     /** Receives one recorded video played back, on the reading thread. */
     interface PlaybackSink {
         fun video(data: ByteArray, len: Int, hevc: Boolean, key: Boolean, width: Int, height: Int, ms: Long)
@@ -445,11 +484,12 @@ internal object ArLink {
         }
         if (cmd == CMD_HEARTBEAT) return
         val r = replies[s] ?: return AppLog.w(TAG, "unexpected reply seq $s: ${text.take(200)}")
-        // A reply without result is only good for playback control.
+        // A reply without result is only good for playback control, and for
+        // the firmware commands, whose caller reads cmdRet.
         val ok = if (json.has("result")) {
             json.optInt("result", -1) == 0
         } else {
-            cmd == CMD_PLAYBACK_CONTROL && json.optInt("pbCmdRet", 1) in -1..0
+            cmd == CMD_PLAYBACK_CONTROL && json.optInt("pbCmdRet", 1) in -1..0 || cmd == CMD_OTA_START || cmd == CMD_OTA_END
         }
         if (ok) r.complete(json) else r.completeExceptionally(IOException("camera refused command $cmd: ${text.take(200)}"))
     }

@@ -122,6 +122,36 @@ internal fun replyText(m: ByteArray): String? {
     return String(plain, 0, n, Charsets.UTF_8)
 }
 
+internal const val MSG_OTA = 10
+
+/** Firmware goes in chunks of this size, numbered from 1. */
+internal const val OTA_CHUNK = 20480
+
+private val OTA_NAME = "AA_BB_CC".toByteArray(Charsets.US_ASCII)
+
+/**
+ * Chunk [index] of [total] of a firmware [image], as TrailCam Go's library
+ * sends it: a fixed name, the sizes, the chunk's last 8 bytes, then the
+ * chunk, not encrypted, seq one less than the index.
+ */
+internal fun otaMessage(image: ByteArray, index: Int, total: Int): ByteArray {
+    val off = (index - 1) * OTA_CHUNK
+    val len = minOf(OTA_CHUNK, image.size - off)
+    val p = ByteArray(OTA_HEADER + len)
+    OTA_NAME.copyInto(p)
+    putLe32(p, 0x80, image.size)
+    putLe32(p, 0x84, index)
+    putLe32(p, 0x88, total)
+    putLe32(p, 0x8c, len)
+    val tail = minOf(8, len)
+    image.copyInto(p, 0x90, off + len - tail, off + len)
+    image.copyInto(p, OTA_HEADER, off, off + len)
+    return arlinkMessage(MSG_OTA, index - 1, p)
+}
+
+/* After the 20 byte header: 128 name, 4 sizes, 8 tail, 32 zero bytes. */
+private const val OTA_HEADER = 0xb8
+
 /** Event payloads are plain NUL terminated JSON. */
 internal fun eventText(m: ByteArray): String {
     var end = ARLINK_HEADER

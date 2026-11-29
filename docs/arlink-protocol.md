@@ -102,8 +102,8 @@ carry a command specific result field (`cmdRet`, `delRet`, `formatRet`,
 | 514 | change the login password | `oldPsw`, `newPsw` (`admin` turns it off) | `changePswRet` (0 done) |
 | 517 | factory reset | none | |
 | 518 | format SD card | none | `formatRet`, `sdTotalMB`, `sdFreeMB` |
-| 1293 | start OTA | firmware info | `cmdRet` |
-| 1294 | end OTA | `otaStatus: -1` | |
+| 1293 | start a firmware update | none | `cmdRet`: 0 go, -1 no SD card, -2 battery low, -3 card full |
+| 1294 | abort a firmware update | `otaStatus: -1` | |
 
 512 reply fields: `devId`, `fwVerName`, `fwVerCode`, `bleVerName`,
 `bleVerCode`, `modelName`, `subModelName`, `customName`, `productName`,
@@ -306,3 +306,27 @@ Paging of `768`: a WT09 sends neither `hasMore` nor `totalCount`.
 TrailCam Go asks for no page after an empty one, else follows `hasMore`
 (boolean or 0/1), else `totalCount`, else asks again when the page came
 back full.
+
+### Firmware update
+
+Only on cameras whose 512 capability has `supportotaupgrade` (not the
+WT09, so this was never run on a camera). After 1293 answers `cmdRet`
+0, the image goes out on PPPP channel 1 in 20480 byte chunks numbered
+from 1, as msgId 10 messages with seq = index - 1, not encrypted:
+
+```
+0x14 char[128] "AA_BB_CC", NUL padded
+0x94 u32 image size    0x98 u32 index    0x9c u32 total    0xa0 u32 chunk length
+0xa4 8 bytes: the chunk's last 8 bytes (shorter chunk: its bytes, then zeros)
+0xac 32 zero bytes
+0xcc chunk
+```
+
+TrailCam Go writes while less than 256 KiB wait in the PPPP buffer and
+gives up after 5 s without progress. The camera reports
+`{"evtId":6,"progressPercent":N}`; the update is done when everything
+was sent and N reached 100, all within 60 s of 1293. Otherwise the app
+sends 1294 with `otaStatus` -1 and logs out. Nothing in TrailCam Go
+checks the image itself. HuntCam does the same, from a file picked on
+the phone instead of a URL.
+
