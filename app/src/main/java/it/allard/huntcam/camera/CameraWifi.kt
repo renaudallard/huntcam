@@ -152,7 +152,12 @@ class CameraWifi private constructor(
                 .build()
             cm.registerNetworkCallback(request, callback)
             // Networks already up are reported at once.
-            val network = withTimeoutOrNull(JOINED_WAIT_MS) { found.await() }
+            val network = try {
+                withTimeoutOrNull(JOINED_WAIT_MS) { found.await() }
+            } catch (e: Throwable) {
+                unregister(cm, callback)
+                throw e
+            }
             if (network == null || !cm.bindProcessToNetwork(network)) {
                 unregister(cm, callback)
                 return null
