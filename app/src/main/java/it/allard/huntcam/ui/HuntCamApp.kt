@@ -29,6 +29,7 @@ package it.allard.huntcam.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.SnackbarHost
@@ -61,17 +62,24 @@ fun HuntCamApp(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit) {
     LaunchedEffect(camera) {
         if (camera != null) adding = false
     }
-    // Each screen has its own scaffold and insets; only the snackbar is shared.
+    // Each screen has its own scaffold and insets. The camera screen shows
+    // the snackbar itself, above its tab bar or its buttons.
     Box(Modifier.fillMaxSize()) {
         val cam = camera
         when {
-            cam != null -> CameraScreen(vm, cam)
+            cam != null -> CameraScreen(vm, cam, snackbar)
             adding -> {
                 BackHandler { adding = false }
                 AddScreen(vm) { adding = false }
             }
             else -> HomeScreen(vm, granted, onGrant) { adding = true }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+        if (cam == null) BottomSnackbar(snackbar)
     }
+}
+
+/** The snackbar of a screen with nothing at its bottom. */
+@Composable
+internal fun BoxScope.BottomSnackbar(state: SnackbarHostState) {
+    SnackbarHost(state, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
 }

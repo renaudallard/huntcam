@@ -53,6 +53,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -85,7 +87,7 @@ import java.time.format.FormatStyle
 
 /** One file full screen, from its copy in the cache, with Save and Delete. */
 @Composable
-fun Viewer(vm: AppViewModel, preview: AppViewModel.Preview) {
+fun Viewer(vm: AppViewModel, preview: AppViewModel.Preview, snackbar: SnackbarHostState) {
     val saving by vm.saving.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     var confirm by remember { mutableStateOf(false) }
@@ -119,6 +121,7 @@ fun Viewer(vm: AppViewModel, preview: AppViewModel.Preview) {
                 local == null -> Loading(preview.percent)
                 file.kind == MediaKind.PHOTO -> Photo(local)
             }
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
         SavingBar(saving)
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {

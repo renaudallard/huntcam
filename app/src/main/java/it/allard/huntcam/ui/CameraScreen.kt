@@ -55,6 +55,8 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -89,26 +91,33 @@ private enum class Tab(val label: Int, val icon: Int) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CameraScreen(vm: AppViewModel, cam: Camera) {
+fun CameraScreen(vm: AppViewModel, cam: Camera, snackbar: SnackbarHostState) {
     val state by cam.state.collectAsStateWithLifecycle()
     val s = state
     if (s !is CameraState.Connected) {
         BackHandler { vm.leave() }
-        ConnectView(vm, cam, s)
+        Box(Modifier.fillMaxSize()) {
+            ConnectView(vm, cam, s)
+            BottomSnackbar(snackbar)
+        }
         return
     }
     var tab by rememberSaveable { mutableStateOf(Tab.LIVE) }
     var full by rememberSaveable { mutableStateOf(false) }
     BackHandler { if (full) full = false else vm.leave() }
     if (full) {
-        FullScreenLive(vm, cam) { full = false }
+        Box(Modifier.fillMaxSize()) {
+            FullScreenLive(vm, cam) { full = false }
+            BottomSnackbar(snackbar)
+        }
         return
     }
     val preview by vm.preview.collectAsStateWithLifecycle()
     Box {
-        Tabs(vm, cam, s.info, tab, { tab = it }) { full = true }
+        // Only one of them shows the snackbar.
+        Tabs(vm, cam, s.info, tab, { tab = it }, snackbar.takeIf { preview == null }) { full = true }
         // Over the tabs rather than instead, so the gallery keeps its place.
-        preview?.let { Viewer(vm, it) }
+        preview?.let { Viewer(vm, it, snackbar) }
     }
 }
 
@@ -120,10 +129,12 @@ private fun Tabs(
     info: CameraInfo,
     tab: Tab,
     onTab: (Tab) -> Unit,
+    snackbar: SnackbarHostState?,
     onFullScreen: () -> Unit,
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { snackbar?.let { SnackbarHost(it) } },
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text(cam.name, fontWeight = FontWeight.SemiBold) },
