@@ -243,13 +243,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     _nearby.value = heard.mapValues { it.value.first }
                 }
             }
-            try {
-                scanner.scan(lowPower = true).collect { cam ->
-                    heard[cam.device.address] = cam.rssi to System.currentTimeMillis()
-                    _nearby.value = heard.mapValues { it.value.first }
+            // Bluetooth may be turned on while the screen shows: try again.
+            var failed = false
+            while (true) {
+                try {
+                    scanner.scan(lowPower = true).collect { cam ->
+                        failed = false
+                        heard[cam.device.address] = cam.rssi to System.currentTimeMillis()
+                        _nearby.value = heard.mapValues { it.value.first }
+                    }
+                } catch (e: IOException) {
+                    if (!failed) AppLog.w(TAG, "nearby scan: $e")
+                    failed = true
                 }
-            } catch (e: IOException) {
-                AppLog.w(TAG, "nearby scan: $e")
+                delay(NEARBY_RETRY_MS)
             }
         }
     }
@@ -890,6 +897,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val JPEG_QUALITY = 95
         const val NEARBY_TICK_MS = 5_000L
         const val NEARBY_FORGET_MS = 20_000L
+        const val NEARBY_RETRY_MS = 10_000L
         const val TAG = "ui"
         const val THUMB_PX = 320
 
