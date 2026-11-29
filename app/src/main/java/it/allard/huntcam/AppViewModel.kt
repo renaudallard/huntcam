@@ -77,6 +77,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var scanJob: Job? = null
     private var nearbyJob: Job? = null
     private var connectJob: Job? = null
+    private var reconnects = 0
     private var target: FoundCamera? = null
     private val thumbs = HashMap<String, ImageBitmap>()
     private val shotTimes = HashMap<String, LocalDateTime>()
@@ -218,8 +219,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         connect(FoundCamera(device, saved.name, saved.brand, _nearby.value[saved.address] ?: 0))
     }
 
-    fun connect(found: FoundCamera) {
-        AppLog.i(TAG, "connect ${found.brand} ${found.name} ${found.device.address} rssi ${found.rssi}")
+    fun connect(found: FoundCamera) = connect(found, auto = false)
+
+    /** Connect again to the camera of the screen, after a failure. */
+    fun retry() {
+        target?.let { connect(it) }
+    }
+
+    private fun connect(found: FoundCamera, auto: Boolean) {
+        AppLog.i(TAG, "connect ${found.brand} ${found.name} ${found.device.address} rssi ${found.rssi} auto $auto")
+        if (!auto) reconnects = 0
+        connectJob?.cancel()
         stopScan()
         stopWatching()
         val cam = found.open(getApplication(), viewModelScope)
@@ -240,6 +250,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _mode.value = it.info.mode
                 remember(found, it.info)
                 refreshStatus()
+                reconnects = 0
+                // A camera whose link drops is joined again by itself, twice at most in a row.
+                launch {
+                    val lost = cam.state.first { s -> s is CameraState.Failed }
+                    if (reconnects < MAX_RECONNECTS) {
+                        reconnects++
+                        AppLog.w(TAG, "$lost: reconnecting, attempt $reconnects")
+                        connect(found, auto = true)
+                    }
+                }
                 launch {
                     cam.alerts.collect {
                         AppLog.i(TAG, "alert $it")
@@ -646,6 +666,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val SCAN_MS = 40_000L
+        const val MAX_RECONNECTS = 2
         const val NEARBY_TICK_MS = 5_000L
         const val NEARBY_FORGET_MS = 20_000L
         const val TAG = "ui"

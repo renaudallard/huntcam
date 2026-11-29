@@ -224,9 +224,10 @@ private fun ConnectView(vm: AppViewModel, cam: Camera, state: CameraState) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(32.dp))
-                    Button(onClick = vm::leave, shape = RoundedCornerShape(24.dp), modifier = Modifier.width(220.dp)) {
-                        Text(stringResource(R.string.back))
+                    Button(onClick = vm::retry, shape = RoundedCornerShape(24.dp), modifier = Modifier.width(220.dp)) {
+                        Text(stringResource(R.string.try_again))
                     }
+                    TextButton(onClick = vm::leave) { Text(stringResource(R.string.back)) }
                 }
                 is CameraState.Connecting, is CameraState.NeedCode, CameraState.Idle -> {
                     CircularProgressIndicator()
