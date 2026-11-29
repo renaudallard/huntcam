@@ -336,6 +336,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _savedIds.value = savedFiles.getStringSet(found.device.address, null).orEmpty().toSet()
         _settings.value = null
         _sound.value = false
+        _night.value = false
         _resolutions.value = emptyMap()
         _status.value = null
         printedTemperature = null
@@ -483,6 +484,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         justLeft = target?.takeIf { it.rssi != 0 }?.let { it.device.address to it.rssi }
         closeView()
         viewModelScope.launch {
+            if (_night.value) {
+                try {
+                    exclusive { endNight(cam) }
+                } catch (e: IOException) {
+                    AppLog.w(TAG, "night view clean up", e)
+                }
+            }
             cam.disconnect()
             // Unless another camera was opened meanwhile, from Try again.
             if (_camera.value === cam) _camera.value = null
@@ -544,6 +552,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Start or stop recording, switching to video mode first when needed. */
     fun toggleRecord() {
+        if (_night.value) return
         val on = !_recording.value
         val cam = _camera.value ?: return
         if (cam.capturesOnPhone) {
@@ -591,12 +600,61 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _recordingSince.value = System.currentTimeMillis() - e.seconds * 1000L
             }
             is RecordingEvent.Stopped -> {
-                if (phoneRecording == null) {
+                if (_night.value) {
+                    // The camera stopped at its video length: go on, or clean up on a full card.
+                    if (e.cardFull) queue(::endNight) else queue { if (_night.value) it.setRecording(true) }
+                } else if (phoneRecording == null) {
                     _recording.value = false
                     _recordingSince.value = null
                 }
                 if (e.cardFull) fail(R.string.err_card_full)
             }
+        }
+    }
+
+    /*
+     * Night view: Wildlife cameras light their IR only while they record,
+     * so record for as long as it lasts, then delete the clips it left.
+     */
+    private val _night = MutableStateFlow(false)
+    val night: StateFlow<Boolean> = _night.asStateFlow()
+    private var nightBefore: Set<String> = emptySet()
+
+    fun toggleNight() {
+        if (_night.value) return command(::endNight)
+        if (_recording.value) return
+        command { cam ->
+            // What the card holds before, to tell the clips night view leaves.
+            nightBefore = restoringMode(cam) { cam.listMedia() }.map { it.id }.toSet()
+            if (!applyMode(cam, CaptureMode.VIDEO)) return@command fail(R.string.err_mode)
+            val ok = try {
+                cam.setRecording(true)
+            } catch (e: CardException) {
+                return@command fail(cardText(e))
+            }
+            if (!ok) return@command fail(R.string.err_record)
+            AppLog.i(TAG, "night view on")
+            _night.value = true
+            _recording.value = true
+        }
+    }
+
+    private suspend fun endNight(cam: Camera) {
+        if (!_night.value) return
+        _night.value = false
+        AppLog.i(TAG, "night view off")
+        try {
+            cam.setRecording(false)
+        } catch (e: IOException) {
+            AppLog.w(TAG, "night view stop", e)
+        }
+        _recording.value = false
+        _recordingSince.value = null
+        try {
+            val clips = restoringMode(cam) { cam.listMedia() }.filter { it.kind == MediaKind.VIDEO && it.id !in nightBefore }
+            for (f in clips) AppLog.i(TAG, "night view clip ${f.name}: ${if (cam.delete(f)) "deleted" else "kept"}")
+        } finally {
+            applyMode(cam, _mode.value)
         }
     }
 
@@ -731,9 +789,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * [block] may have left the camera in playback mode: when it fails, put
      * the camera back in the mode the live screen shows.
      */
-    private suspend fun restoringMode(cam: Camera, block: suspend () -> Unit) {
+    private suspend fun <T> restoringMode(cam: Camera, block: suspend () -> T): T {
         try {
-            block()
+            return block()
         } catch (e: IOException) {
             try {
                 cam.setMode(_mode.value)
@@ -929,7 +987,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** False, with a word to the user, while the camera records: it must stay in capture mode. */
     fun mayBrowse(): Boolean {
-        if (_recording.value) fail(R.string.stop_recording_first)
+        if (_recording.value) fail(if (_night.value) R.string.stop_night_first else R.string.stop_recording_first)
         return !_recording.value
     }
 

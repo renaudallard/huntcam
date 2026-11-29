@@ -89,6 +89,7 @@ fun LiveTab(vm: AppViewModel, cam: Camera, onFullScreen: () -> Unit) {
     val status by vm.status.collectAsStateWithLifecycle()
     val sound by vm.sound.collectAsStateWithLifecycle()
     val saving by vm.saving.collectAsStateWithLifecycle()
+    val night by vm.night.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Player(vm, cam, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
         // Live view waits for a save started in the gallery: show it, and let it be stopped.
@@ -116,12 +117,22 @@ fun LiveTab(vm: AppViewModel, cam: Camera, onFullScreen: () -> Unit) {
         ) {
             Action(
                 R.drawable.ic_record,
-                stringResource(if (recording) R.string.stop else R.string.record),
-                enabled = !busy,
-                active = recording,
+                stringResource(if (recording && !night) R.string.stop else R.string.record),
+                enabled = !busy && !night,
+                active = recording && !night,
                 onClick = vm::toggleRecord,
             )
             Action(R.drawable.ic_snap, stringResource(R.string.snap), enabled = !busy && !recording, onClick = vm::snap)
+            // Wildlife cameras light their IR only while recording.
+            if (!cam.capturesOnPhone) {
+                Action(
+                    R.drawable.ic_night,
+                    stringResource(R.string.night_view),
+                    enabled = !busy && (night || !recording),
+                    active = night,
+                    onClick = vm::toggleNight,
+                )
+            }
             if (cam.hasLiveSound) {
                 Action(
                     if (sound) R.drawable.ic_sound else R.drawable.ic_sound_off,

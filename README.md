@@ -25,7 +25,9 @@ Early. The protocol code follows what the vendor apps do (see `docs/`).
 4. The camera screen has four tabs, as in TrailCam Go: Live view
    (photo or video mode on Wildlife cameras, record, snap, full screen;
    the record button and timer follow the camera, which stops by itself
-   at its set length), Gallery, Status (model, firmware,
+   at its set length; night view, since Wildlife cameras light their IR
+   only while they record: it records for as long as it shows, then
+   deletes the clips it made), Gallery, Status (model, firmware,
    battery, storage, temperature; Wildlife cameras only print their
    temperature on the picture, so it is read from live view) and
    Settings. The gallery shows the camera's files in a grid by day; a

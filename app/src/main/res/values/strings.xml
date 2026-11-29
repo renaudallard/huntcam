@@ -215,6 +215,8 @@
     <string name="err_photo">The camera did not take the photo</string>
     <string name="err_record">The camera refused to record</string>
     <string name="err_card_full">The SD card is full</string>
+    <string name="night_view">Night view</string>
+    <string name="stop_night_first">Stop night view first</string>
     <string name="err_no_card">There is no SD card in the camera</string>
     <string name="err_phone_photo">Could not save the live picture</string>
     <string name="err_phone_record">Could not save the recording</string>
