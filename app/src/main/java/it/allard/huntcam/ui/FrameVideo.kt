@@ -59,6 +59,7 @@ import java.util.concurrent.TimeUnit
 fun FrameVideo(cam: Camera, modifier: Modifier = Modifier, onGrabber: (FrameGrabber?) -> Unit = {}) {
     var surface by remember { mutableStateOf<Surface?>(null) }
     val view = remember { arrayOfNulls<SurfaceView>(1) }
+    val current = remember { arrayOfNulls<FrameDecoder>(1) }
     DisposableEffect(Unit) {
         onGrabber { view[0]?.let { copySurface(it) } }
         onDispose { onGrabber(null) }
@@ -74,6 +75,8 @@ fun FrameVideo(cam: Camera, modifier: Modifier = Modifier, onGrabber: (FrameGrab
                     override fun surfaceChanged(h: SurfaceHolder, format: Int, w: Int, hgt: Int) {}
 
                     override fun surfaceDestroyed(h: SurfaceHolder) {
+                        // The surface may not be drawn on once this returns.
+                        current[0]?.close()
                         surface = null
                     }
                 })
@@ -84,7 +87,11 @@ fun FrameVideo(cam: Camera, modifier: Modifier = Modifier, onGrabber: (FrameGrab
     val s = surface ?: return
     val decoder = remember(s) { FrameDecoder(s) }
     DisposableEffect(decoder) {
-        onDispose { decoder.close() }
+        current[0] = decoder
+        onDispose {
+            current[0] = null
+            decoder.close()
+        }
     }
     LaunchedEffect(decoder) {
         try {
