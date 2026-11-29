@@ -9,8 +9,8 @@ Early. The protocol code follows what the vendor apps do (see `docs/`).
 
 | Brand | Vendor app | Status |
 |---|---|---|
-| Wildlife Cam | WILDLIFE CAM (`com.jght.jgcam`) | works on a WOLFANG WT03S: wake over BLE, join Wi-Fi, live view, photo, video, file list with capture times, download, delete |
-| TrailCam Go | TrailCam Go (`com.xlink.trailcamgo`) | works on a WOLFANG WT09: wake over BLE, join Wi-Fi, live view, photo, video, file list, thumbnails, download (videos through playback), delete |
+| Wildlife Cam | WILDLIFE CAM (`com.jght.jgcam`) | works on a WOLFANG WT03S: wake over BLE, join Wi-Fi, live view, photo, video, file list with capture times, download, delete, settings, battery, temperature |
+| TrailCam Go | TrailCam Go (`com.xlink.trailcamgo`) | works on a WOLFANG WT09: wake over BLE, join Wi-Fi, live view, photo, video, file list, thumbnails, download (videos through playback), delete, battery, temperature; settings and live sound not tried on a camera yet |
 
 ## How it works
 
@@ -123,10 +123,13 @@ Wildlife app uses, which makes the APK large.
 
 ```
 app/src/main/java/it/allard/huntcam/
-  camera/    brand neutral: Camera interface, BLE scanner and GATT link,
-             Wi-Fi join, EXIF reader
-  wildlife/  Wildlife Cam driver: protocol, HTTP client
-  trailcam/  TrailCam Go driver: BLE wake, PPPP and ArLink protocol
+  camera/    brand neutral: Camera interface and settings model, BLE
+             scanner and GATT link, Wi-Fi join, EXIF reader, MP4 writer,
+             AAC player
+  wildlife/  Wildlife Cam driver: protocol, HTTP client, settings,
+             temperature reader for the live picture
+  trailcam/  TrailCam Go driver: BLE wake, PPPP and ArLink protocol,
+             settings
   ui/        Compose screens, VLC and MediaCodec live views
 docs/        protocol notes taken from the vendor apps
 tools/       osd_learn.py, which learns the glyphs of the temperature a
