@@ -188,6 +188,7 @@ internal class PpppSession(
     private val thread = Thread(::run, "pppp")
 
     private class Out(val seq: Int, val packet: ByteArray) {
+        var firstSentAt = 0L
         var sentAt = 0L
         var tries = 0
     }
@@ -364,14 +365,17 @@ internal class PpppSession(
         synchronized(lock) {
             val rto = (2 * srtt).coerceIn(MIN_RTO_MS, MAX_RTO_MS)
             for (o in t.inFlight.values) {
-                if (now - o.sentAt < rto) continue
-                if (o.tries >= MAX_TRIES) return lost("packet ${o.seq} never acknowledged")
+                // Doubled at each try, not to flood a link that stalls.
+                if (now - o.sentAt < minOf(rto shl minOf(o.tries - 1, 5), MAX_RTO_MS)) continue
+                // As long as the session timeout: a Wi-Fi stall of a few seconds is survived.
+                if (now - o.firstSentAt > SESSION_TIMEOUT_MS) return lost("packet ${o.seq} never acknowledged")
                 o.sentAt = now
                 o.tries++
                 out += o.packet
             }
             while (t.inFlight.size < WINDOW) {
                 val o = t.queued.removeFirstOrNull() ?: break
+                o.firstSentAt = now
                 o.sentAt = now
                 o.tries = 1
                 t.inFlight[o.seq] = o
@@ -432,7 +436,6 @@ internal class PpppSession(
         private const val INITIAL_RTT_MS = 50L
         private const val MIN_RTO_MS = 30L
         private const val MAX_RTO_MS = 1000L
-        private const val MAX_TRIES = 30
         private const val ALIVE_MS = 1000L
         private const val SESSION_TIMEOUT_MS = 7000L
         private const val MAX_BUFFERED = 4 * 1024 * 1024
