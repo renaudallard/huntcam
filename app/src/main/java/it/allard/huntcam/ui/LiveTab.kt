@@ -87,8 +87,11 @@ fun LiveTab(vm: AppViewModel, cam: Camera, onFullScreen: () -> Unit) {
     val recording by vm.recording.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
     val sound by vm.sound.collectAsStateWithLifecycle()
+    val saving by vm.saving.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Player(vm, cam, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+        // Live view waits for a save started in the gallery: show it, and let it be stopped.
+        SavingBar(saving, vm::cancelSave)
         Row(
             Modifier.fillMaxWidth().padding(vertical = 20.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
