@@ -29,6 +29,8 @@ package it.allard.huntcam.wildlife
 
 import it.allard.huntcam.AppLog
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -94,11 +96,14 @@ internal class WildlifeHttp(@Volatile var host: String) {
         }
     }
 
-    private fun copy(input: InputStream, out: OutputStream, length: Long, progress: (Int) -> Unit): Long {
+    // Both check between reads that the transfer is still wanted: a read
+    // blocks for at most the timeout, so a cancelled save stops soon after.
+    private suspend fun copy(input: InputStream, out: OutputStream, length: Long, progress: (Int) -> Unit): Long {
         val buf = ByteArray(65_536)
         var n = 0L
         var last = -1
         while (true) {
+            currentCoroutineContext().ensureActive()
             val r = input.read(buf)
             if (r < 0) break
             out.write(buf, 0, r)
@@ -112,10 +117,11 @@ internal class WildlifeHttp(@Volatile var host: String) {
         return n
     }
 
-    private fun copyAtMost(input: InputStream, out: OutputStream, limit: Int): Long {
+    private suspend fun copyAtMost(input: InputStream, out: OutputStream, limit: Int): Long {
         val buf = ByteArray(8192)
         var left = limit
         while (left > 0) {
+            currentCoroutineContext().ensureActive()
             val n = input.read(buf, 0, minOf(buf.size, left))
             if (n < 0) break
             out.write(buf, 0, n)
