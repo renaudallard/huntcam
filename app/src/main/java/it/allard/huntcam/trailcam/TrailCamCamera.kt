@@ -103,7 +103,7 @@ class TrailCamCamera(
         var unjoined: WifiDetails? = null
         try {
             set(CameraState.Connecting(Step.BLUETOOTH))
-            val ap = TrailCamBle(context, device).wake()
+            val ap = wake()
             set(CameraState.Connecting(Step.WAKING))
             delay(AP_BOOT_MS)
 
@@ -157,6 +157,25 @@ class TrailCamCamera(
             EVT_BATTERY -> changes.tryEmit(Unit)
             EVT_POWER_OFF -> warnings.tryEmit(Alert.POWER_OFF_SOON)
             EVT_BATTERY_LOW -> warnings.tryEmit(Alert.BATTERY_LOW)
+        }
+    }
+
+    private val aps = context.getSharedPreferences("trailcam_wifi", Context.MODE_PRIVATE)
+
+    /*
+     * As TrailCam Go does, a camera that does not answer over BLE may still
+     * have its access point up: try the details of the last wake then.
+     */
+    private suspend fun wake(): WakeReply.Wifi {
+        val key = device.address
+        return try {
+            TrailCamBle(context, device).wake().also {
+                aps.edit { putString(key, listOf(it.ssid, it.bssid, it.passphrase).joinToString("\n")) }
+            }
+        } catch (e: IOException) {
+            val last = aps.getString(key, null)?.split("\n")?.takeIf { it.size == 3 } ?: throw e
+            AppLog.w(TAG, "BLE wake failed (${e.message}), trying the last access point '${last[0]}'")
+            WakeReply.Wifi(last[0], last[1], last[2])
         }
     }
 
