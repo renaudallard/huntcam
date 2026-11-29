@@ -130,7 +130,7 @@ fun GalleryTab(vm: AppViewModel) {
                 )
                 TextButton(onClick = {
                     selected = if (chosen.size == files.size) emptySet() else files.map { it.id }.toSet()
-                }) { Text(stringResource(R.string.select_all)) }
+                }) { Text(stringResource(if (chosen.size == files.size) R.string.select_none else R.string.select_all)) }
                 TextButton(onClick = {
                     vm.save(chosen)
                     stopSelecting()
