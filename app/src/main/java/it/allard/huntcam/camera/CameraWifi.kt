@@ -130,13 +130,20 @@ class CameraWifi private constructor(
         private suspend fun joined(cm: ConnectivityManager, ssid: String, onLost: () -> Unit): CameraWifi? {
             val found = CompletableDeferred<Network>()
             val callback = object : ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO) {
+                @Volatile
+                private var camera: Network? = null
+
                 override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
                     val info = caps.transportInfo as? WifiInfo ?: return
-                    if (info.ssid == "\"$ssid\"") found.complete(network)
+                    if (camera == null && info.ssid == "\"$ssid\"") {
+                        camera = network
+                        found.complete(network)
+                    }
                 }
 
+                // The callback hears of every Wi-Fi network: only the camera's matters.
                 override fun onLost(network: Network) {
-                    if (found.isCompleted) onLost()
+                    if (network == camera) onLost()
                 }
             }
             val request = NetworkRequest.Builder()
