@@ -501,7 +501,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 false
             }
             AppLog.i(TAG, "photo: ${if (ok) "ok" else "failed"}")
-            if (!ok) fail(R.string.err_photo)
+            if (!ok) fail(if (cam.capturesOnPhone) R.string.err_phone_photo else R.string.err_photo)
         }
     }
 
@@ -533,7 +533,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleRecord() {
         val on = !_recording.value
         val cam = _camera.value ?: return
-        if (cam.capturesOnPhone) return command { recordOnPhone(it, on) }
+        if (cam.capturesOnPhone) {
+            return command {
+                try {
+                    recordOnPhone(it, on)
+                } catch (e: IOException) {
+                    // The file on the phone, not the camera, failed.
+                    AppLog.w(TAG, "phone recording", e)
+                    fail(R.string.err_phone_record)
+                }
+            }
+        }
         command {
             if (on && _mode.value != CaptureMode.VIDEO && !it.setMode(CaptureMode.VIDEO)) {
                 return@command fail(R.string.err_mode)
@@ -593,7 +603,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: IOException) {
                 AppLog.w(TAG, "stop recording on the card", e)
             }
-            if (!ok) return fail(R.string.err_record)
+            if (!ok) return fail(R.string.err_phone_record)
             publish(f.name, photo = false) { o -> f.inputStream().use { it.copyTo(o) } }
             _message.value = getApplication<Application>().getString(R.string.saved, f.name)
         } finally {
@@ -609,7 +619,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 recordOnPhone(cam, false)
             } catch (e: IOException) {
                 AppLog.w(TAG, "phone recording", e)
-                fail(R.string.err_record)
+                fail(R.string.err_phone_record)
             }
         }
     }
