@@ -455,7 +455,7 @@ class TrailCamCamera(
                 total = frames
                 try {
                     // No end mark but frames still coming: keep waiting.
-                    var seen = -1
+                    var seen = 0
                     while (withTimeoutOrNull(STALL_MS) { done.await() } == null) {
                         if (writer.videoFrames == seen) throw IOException("video $dir/$num stalled after $seen frames")
                         seen = writer.videoFrames
