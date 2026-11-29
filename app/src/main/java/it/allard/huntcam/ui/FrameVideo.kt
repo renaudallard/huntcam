@@ -167,8 +167,13 @@ private class FrameDecoder(private val surface: Surface) : FrameSink {
         release()
         AppLog.i(TAG, "decoder $m ${w}x$h")
         val c = MediaCodec.createDecoderByType(m)
-        c.configure(MediaFormat.createVideoFormat(m, w, h), surface, null, 0)
-        c.start()
+        try {
+            c.configure(MediaFormat.createVideoFormat(m, w, h), surface, null, 0)
+            c.start()
+        } catch (e: RuntimeException) {
+            c.release()
+            throw e
+        }
         codec = c
         mime = m
         width = w
