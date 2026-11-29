@@ -633,7 +633,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * camera in playback mode, as its app does on each visit. In capture
      * mode a few thumbnail requests at once made its web server die.
      */
-    fun openGallery() = queue { cam -> restoringMode(cam) { _media.value = cam.listMedia() } }
+    fun openGallery() = queue { cam ->
+        try {
+            restoringMode(cam) { _media.value = cam.listMedia() }
+        } catch (e: IOException) {
+            // The last list would fetch thumbnails with the camera out of playback.
+            _media.value = null
+            throw e
+        }
+    }
 
     /** Leaving the gallery: back to capture mode, once the save in progress is done. */
     fun closeGallery() = queue { cam ->
