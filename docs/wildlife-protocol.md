@@ -106,11 +106,12 @@ photo then shows its own EXIF time. The server (`hfs/1.00.000`) answers
 TCP port 3333 pushes XML status updates (3020 recording state, 9019
 battery, 9020 solar charging, 2020, 1013), as `<Cmd>`/`<Status>` pairs
 in a `<Function>`. The client only reads; a WT03S sends 9019 and 9020
-as soon as the socket opens, then on changes. The camera's app reads
+as soon as the socket opens, then again about every 10 s. The camera's app reads
 9019 as: 0..100 and 300..400 a percentage (the second range drawn with
 another battery icon), 101 and 206 charging, 200..205 bars from full to
 empty, 401 a battery icon without a level. HuntCam keeps the socket
-open while connected and shows the percentage and the charging flag.
+open while connected and refreshes the status shown when either value
+changes.
 HTTP 3019 answers a `Value` (0 on a WT03S at 90 %) that the camera's
 app ignores.
 

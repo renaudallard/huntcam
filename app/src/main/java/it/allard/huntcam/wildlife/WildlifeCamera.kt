@@ -50,13 +50,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -101,9 +102,8 @@ class WildlifeCamera(
     @Volatile
     private var solar: Boolean? = null
 
-    // The first push comes a moment after the connection: worth one short wait.
-    private val firstBattery = CompletableDeferred<Unit>()
-    private var batteryWaited = false
+    private val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    override val statusChanged: Flow<Unit> = changes
     private var codeAnswer: CompletableDeferred<String>? = null
     private var liveVideo = ""
     private var livePhoto = ""
@@ -335,10 +335,6 @@ class WildlifeCamera(
      */
     override suspend fun status(): CameraStatus {
         val free = valueOf(http.command("3017"))
-        if (battery == null && !batteryWaited) {
-            batteryWaited = true
-            withTimeoutOrNull(BATTERY_WAIT_MS) { firstBattery.await() }
-        }
         val b = battery
         return CameraStatus(sdFreeBytes = free, batteryPercent = b?.first, charging = b?.second ?: solar)
     }
@@ -379,13 +375,15 @@ class WildlifeCamera(
 
     private fun push(xml: String) {
         val values = cmdStatuses(xml)
-        AppLog.i(TAG, "push $values")
-        values["9019"]?.let { v ->
-            battery = batteryOf(v) ?: battery
-            AppLog.i(TAG, "battery $v -> $battery")
-            firstBattery.complete(Unit)
-        }
+        if (values.keys.any { it != "9019" && it != "9020" }) AppLog.i(TAG, "push $values")
+        // The camera repeats both every 10 s: only a change is news.
+        val before = battery to solar
+        values["9019"]?.let { v -> battery = batteryOf(v) ?: battery }
         values["9020"]?.let { solar = it == 1 }
+        if ((battery to solar) != before) {
+            AppLog.i(TAG, "battery $battery, solar $solar")
+            changes.tryEmit(Unit)
+        }
     }
 
     override suspend fun listMedia(): List<MediaFile> {
@@ -434,7 +432,6 @@ class WildlifeCamera(
         const val PUSH_CONNECT_MS = 5_000
         const val PUSH_END = "</Function>"
         const val PUSH_MAX = 16 * 1024
-        const val BATTERY_WAIT_MS = 2_000L
         const val SWITCH_TIMEOUT_MS = 15_000
         const val HEARTBEAT_MS = 20_000L
         const val HANDSHAKE_TIMEOUT_MS = 40_000L

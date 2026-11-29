@@ -220,6 +220,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _mode.value = it.info.mode
                 remember(found, it.info)
                 refreshStatus()
+                cam.statusChanged.collect { refreshStatus() }
             }
         }
     }

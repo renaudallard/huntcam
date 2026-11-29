@@ -27,7 +27,9 @@
 
 package it.allard.huntcam.camera
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import java.io.OutputStream
 import java.time.LocalDateTime
 
@@ -65,6 +67,9 @@ interface Camera {
 
     /** Battery, storage and the like, as far as the camera tells. */
     suspend fun status(): CameraStatus
+
+    /** Fires when the camera told something new that [status] would report. */
+    val statusChanged: Flow<Unit> get() = emptyFlow()
 
     /** May leave capture mode, call [setMode] afterwards, also when it fails. */
     suspend fun listMedia(): List<MediaFile>
