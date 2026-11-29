@@ -281,6 +281,7 @@ internal object ArLink {
             command(handle, filesCommand(1285, "downloadReqs", fileType, dir, num))
             var bytes = 0L
             var logged = -1
+            var expect = 0
             // Each chunk must arrive within the command timeout.
             while (true) {
                 val next = withTimeoutOrNull(COMMAND_TIMEOUT_MS) { chunks.receiveCatching() }
@@ -290,6 +291,9 @@ internal object ArLink {
                     break
                 }
                 val c = next.getOrThrow()
+                // A damaged chunk is dropped on arrival: the file would miss a piece.
+                if (c.total > 0 && c.index != expect) throw IOException("download of $dir/$num lost chunk ${expect + 1}")
+                expect++
                 out.write(c.data)
                 bytes += c.data.size
                 val pct = if (c.total > 0) (c.index + 1) * 100 / c.total else 100
