@@ -50,6 +50,7 @@ import it.allard.huntcam.camera.MediaKind
 import it.allard.huntcam.camera.Setting
 import it.allard.huntcam.ui.FrameGrabber
 import it.allard.huntcam.wildlife.OsdReader
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -667,14 +668,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun save(files: List<MediaFile>) {
         val cam = _camera.value ?: return
         if (_saving.value != null || _busy.value || files.isEmpty()) return
-        _saving.value = Saving(files[0].name, 0)
-        viewModelScope.launch {
+        _saving.value = Saving(files[0].name, 0, 1, files.size)
+        saveJob = viewModelScope.launch {
             val app = getApplication<Application>()
             var error: String? = null
             try {
-                for (f in files) {
+                for ((i, f) in files.withIndex()) {
                     try {
-                        transfer.withLock { save(cam, f) { pct -> _saving.value = Saving(f.name, pct) } }
+                        transfer.withLock {
+                            save(cam, f) { pct -> _saving.value = Saving(f.name, pct, i + 1, files.size) }
+                        }
                         AppLog.i(TAG, "saved ${f.name}")
                         markSaved(f)
                     } catch (e: IOException) {
@@ -687,6 +690,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 } else {
                     app.resources.getQuantityString(R.plurals.saved_count, files.size, files.size)
                 }
+            } catch (e: CancellationException) {
+                AppLog.i(TAG, "save cancelled")
+                _message.value = app.getString(R.string.save_cancelled)
+                throw e
             } finally {
                 _saving.value = null
             }
@@ -694,7 +701,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** A save in progress: file name and percentage, -1 when unknown. */
-    data class Saving(val name: String, val percent: Int)
+    /** File [index] (from 1) of [count] being saved, [percent] done or -1 when unknown. */
+    data class Saving(val name: String, val percent: Int, val index: Int = 1, val count: Int = 1)
+
+    private var saveJob: Job? = null
+
+    /** Stop the save in progress; the file being written is dropped. */
+    fun cancelSave() {
+        saveJob?.cancel()
+    }
 
     fun delete(files: List<MediaFile>) = command {
         val gone = HashSet<String>()

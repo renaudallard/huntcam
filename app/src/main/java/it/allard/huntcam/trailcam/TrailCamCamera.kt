@@ -47,6 +47,7 @@ import it.allard.huntcam.camera.Mp4Writer
 import it.allard.huntcam.camera.Setting
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
@@ -56,6 +57,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.io.File
@@ -411,10 +413,13 @@ class TrailCamCamera(
                         seen = writer.videoFrames
                     }
                 } finally {
-                    try {
-                        ArLink.stopPlayback(h, session)
-                    } catch (e: IOException) {
-                        AppLog.w(TAG, "stop playback", e)
+                    // Also when the save is cancelled, or the camera keeps streaming.
+                    withContext(NonCancellable) {
+                        try {
+                            ArLink.stopPlayback(h, session)
+                        } catch (e: IOException) {
+                            AppLog.w(TAG, "stop playback", e)
+                        }
                     }
                 }
             } catch (e: Exception) {

@@ -160,7 +160,7 @@ fun GalleryTab(vm: AppViewModel) {
                     }
             }
         }
-        SavingBar(saving)
+        SavingBar(saving, vm::cancelSave)
         // The listing runs on each visit, over the files shown from the last one.
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
         if (media != null && files.isEmpty()) Text(stringResource(R.string.no_files), Modifier.padding(16.dp))
@@ -285,17 +285,21 @@ private fun Cell(
 
 /** The save in progress, shown by the gallery and the viewer. */
 @Composable
-fun SavingBar(saving: AppViewModel.Saving?) {
+fun SavingBar(saving: AppViewModel.Saving?, onCancel: () -> Unit) {
     val s = saving ?: return
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(
-            if (s.percent < 0) {
-                stringResource(R.string.saving_unknown, s.name)
-            } else {
-                stringResource(R.string.saving, s.name, s.percent)
-            },
-            style = MaterialTheme.typography.bodySmall,
-        )
+    Column(Modifier.padding(start = 16.dp, end = 4.dp, bottom = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (s.percent < 0) {
+                    stringResource(R.string.saving_unknown, s.name)
+                } else {
+                    stringResource(R.string.saving, s.name, s.percent)
+                } + if (s.count > 1) " " + stringResource(R.string.saving_of, s.index, s.count) else "",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = onCancel) { Icon(Icons.Filled.Close, stringResource(R.string.cancel)) }
+        }
         Spacer(Modifier.height(4.dp))
         if (s.percent < 0) {
             LinearProgressIndicator(Modifier.fillMaxWidth())

@@ -139,7 +139,7 @@ fun Viewer(vm: AppViewModel, preview: AppViewModel.Preview, snackbar: SnackbarHo
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
-        SavingBar(saving)
+        SavingBar(saving, vm::cancelSave)
         Row(
             Modifier.fillMaxWidth().padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
