@@ -44,7 +44,7 @@ import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.util.UUID
 
@@ -154,7 +154,10 @@ class GattLink(
         AppLog.i(TAG, "connect ${device.address}")
         gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
             ?: throw IOException("could not open Bluetooth link")
-        withTimeout(CONNECT_TIMEOUT_MS) { connected.await() }
+        // An IOException like every other failure here, which callers handle;
+        // a timeout's own exception would pass for a cancellation.
+        withTimeoutOrNull(CONNECT_TIMEOUT_MS) { connected.await() }
+            ?: throw IOException("Bluetooth connection timed out")
         // The Wildlife app gives the link this long to settle.
         delay(200)
     }
@@ -225,7 +228,7 @@ class GattLink(
         pending = d
         try {
             if (!start(g)) throw IOException("GATT request refused")
-            withTimeout(OP_TIMEOUT_MS) { d.await() }
+            withTimeoutOrNull(OP_TIMEOUT_MS) { d.await() } ?: throw IOException("GATT request timed out")
         } finally {
             pending = null
         }
