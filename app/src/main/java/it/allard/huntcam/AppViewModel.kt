@@ -168,11 +168,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         scanJob?.cancel()
     }
 
+    /**
+     * The camera just left, with its signal when it was found: it was in
+     * range seconds ago, though a slow scan takes a while to hear it again.
+     */
+    private var justLeft: Pair<String, Int>? = null
+
     /** Watch, slowly, which remembered cameras are in range, while the home screen shows. */
     fun watchNearby() {
         if (nearbyJob?.isActive == true) return
         nearbyJob = viewModelScope.launch {
             val heard = HashMap<String, Pair<Int, Long>>()
+            // Like any camera heard, it is forgotten unless the scan hears it again.
+            justLeft?.let { (address, rssi) -> heard[address] = rssi to System.currentTimeMillis() }
+            justLeft = null
+            _nearby.value = heard.mapValues { it.value.first }
             launch {
                 while (true) {
                     delay(NEARBY_TICK_MS)
@@ -311,6 +321,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val cam = _camera.value ?: return
         AppLog.i(TAG, "leave ${cam.name} while ${cam.state.value}")
         connectJob?.cancel()
+        // An unknown signal (0) would read as a strong one, so only pass on a real one.
+        justLeft = target?.takeIf { it.rssi != 0 }?.let { it.device.address to it.rssi }
         closeView()
         viewModelScope.launch {
             cam.disconnect()
