@@ -302,8 +302,8 @@ private fun stepText(state: CameraState): Int = when ((state as? CameraState.Con
 
 @Composable
 private fun CodeDialog(password: Boolean, wrong: Boolean, onCode: (String) -> Unit, onCancel: () -> Unit) {
-    // A fresh field for each attempt.
-    var code by rememberSaveable(wrong) { mutableStateOf("") }
+    // A fresh field for each attempt: a second wrong one leaves the state as it was.
+    var code by rememberSaveable { mutableStateOf("") }
     // TrailCam passwords are free text, up to 63 bytes; Wildlife codes are 4 digits.
     val max = if (password) 63 else 4
     AlertDialog(
@@ -328,7 +328,10 @@ private fun CodeDialog(password: Boolean, wrong: Boolean, onCode: (String) -> Un
             )
         },
         confirmButton = {
-            TextButton(onClick = { onCode(code) }, enabled = if (password) code.isNotEmpty() else code.length == 4) {
+            TextButton(onClick = {
+                onCode(code)
+                code = ""
+            }, enabled = if (password) code.isNotEmpty() else code.length == 4) {
                 Text(stringResource(R.string.ok))
             }
         },
