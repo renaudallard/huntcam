@@ -75,8 +75,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -206,15 +208,20 @@ private fun Photo(file: File) {
     if (unreadable) return Text(stringResource(R.string.photo_unreadable), color = Hint)
     var scale by remember(file) { mutableFloatStateOf(1f) }
     var offset by remember(file) { mutableStateOf(Offset.Zero) }
+    var box by remember { mutableStateOf(IntSize.Zero) }
     val zoom = rememberTransformableState { z, pan, _ ->
         scale = (scale * z).coerceIn(1f, MAX_ZOOM)
-        offset = if (scale == 1f) Offset.Zero else offset + pan
+        // No further than the edges of the zoomed picture.
+        val mx = box.width * (scale - 1) / 2
+        val my = box.height * (scale - 1) / 2
+        val o = offset + pan
+        offset = Offset(o.x.coerceIn(-mx, mx), o.y.coerceIn(-my, my))
     }
     img?.let {
         Image(
             it,
             contentDescription = null,
-            modifier = Modifier.fillMaxSize().transformable(zoom, canPan = { scale > 1f }).graphicsLayer {
+            modifier = Modifier.fillMaxSize().onSizeChanged { box = it }.transformable(zoom, canPan = { scale > 1f }).graphicsLayer {
                 scaleX = scale
                 scaleY = scale
                 translationX = offset.x
