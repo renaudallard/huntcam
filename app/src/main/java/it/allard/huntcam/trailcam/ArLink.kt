@@ -202,8 +202,11 @@ internal object ArLink {
 
     /** The camera went away: tell the camera layer, unless we logged out. */
     private fun lost(l: Link, why: String) {
-        if (l.ended) return
-        l.ended = true
+        // The session thread and every reader may find the link gone at once.
+        synchronized(l) {
+            if (l.ended) return
+            l.ended = true
+        }
         if (link === l) link = null
         AppLog.w(TAG, "disconnected handle ${l.handle}: $why")
         l.close()
