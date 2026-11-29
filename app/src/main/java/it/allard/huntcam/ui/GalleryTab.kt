@@ -105,6 +105,7 @@ fun GalleryTab(vm: AppViewModel) {
     val busy by vm.busy.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
     val savedIds by vm.savedIds.collectAsStateWithLifecycle()
+    val deleting by vm.deleting.collectAsStateWithLifecycle()
     var selecting by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var confirm by remember { mutableStateOf(false) }
@@ -162,6 +163,7 @@ fun GalleryTab(vm: AppViewModel) {
             }
         }
         SavingBar(saving, vm::cancelSave)
+        DeletingBar(deleting, vm::cancelDelete)
         // The listing runs on each visit, over the files shown from the last one.
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
         if (media != null && files.isEmpty()) {
@@ -313,6 +315,24 @@ fun SavingBar(saving: AppViewModel.Saving?, onCancel: () -> Unit) {
         } else {
             LinearProgressIndicator(progress = { s.percent / 100f }, modifier = Modifier.fillMaxWidth())
         }
+    }
+}
+
+/** A delete of several files under way, with a way to stop it. */
+@Composable
+fun DeletingBar(deleting: Pair<Int, Int>?, onCancel: () -> Unit) {
+    val (done, count) = deleting ?: return
+    Column(Modifier.padding(start = 16.dp, end = 4.dp, bottom = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.deleting, done + 1, count),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = onCancel) { Icon(Icons.Filled.Close, stringResource(R.string.cancel)) }
+        }
+        Spacer(Modifier.height(4.dp))
+        LinearProgressIndicator(progress = { done.toFloat() / count }, modifier = Modifier.fillMaxWidth())
     }
 }
 

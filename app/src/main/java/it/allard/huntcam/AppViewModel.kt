@@ -1021,26 +1021,54 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         saveJob?.cancel()
     }
 
-    fun delete(files: List<MediaFile>) = command {
-        val gone = HashSet<String>()
-        for (f in files) {
-            // A camera that stopped answering ends the loop, but must not
-            // hide that the files before it are gone.
-            val ok = try {
-                it.delete(f)
-            } catch (e: IOException) {
-                AppLog.w(TAG, "delete ${f.name}", e)
-                break
+    /** Files deleted so far and how many there are, while a delete runs. */
+    private val _deleting = MutableStateFlow<Pair<Int, Int>?>(null)
+    val deleting: StateFlow<Pair<Int, Int>?> = _deleting.asStateFlow()
+    private var deleteJob: Job? = null
+
+    fun delete(files: List<MediaFile>) {
+        val cam = _camera.value ?: return
+        if (_busy.value || files.isEmpty()) return
+        deleteJob = viewModelScope.launch {
+            val gone = HashSet<String>()
+            var stopped = false
+            try {
+                exclusive {
+                    for ((i, f) in files.withIndex()) {
+                        _deleting.value = i to files.size
+                        // A camera that stopped answering ends the loop, but must not
+                        // hide that the files before it are gone.
+                        val ok = try {
+                            cam.delete(f)
+                        } catch (e: IOException) {
+                            AppLog.w(TAG, "delete ${f.name}", e)
+                            break
+                        }
+                        AppLog.i(TAG, "delete ${f.name}: ${if (ok) "ok" else "refused"}")
+                        if (ok) gone += f.id
+                    }
+                }
+            } catch (e: CancellationException) {
+                stopped = true
+                throw e
+            } finally {
+                _deleting.value = null
+                _media.update { list -> list?.filterNot { f -> f.id in gone } }
+                if (_preview.value?.file?.id in gone) closeView()
+                val left = files.size - gone.size
+                val res = getApplication<Application>().resources
+                _message.value = when {
+                    stopped -> res.getQuantityString(R.plurals.delete_stopped, gone.size, gone.size)
+                    left > 0 -> res.getQuantityString(R.plurals.err_delete, left, left)
+                    else -> null
+                }
             }
-            AppLog.i(TAG, "delete ${f.name}: ${if (ok) "ok" else "refused"}")
-            if (ok) gone += f.id
         }
-        _media.update { list -> list?.filterNot { f -> f.id in gone } }
-        if (_preview.value?.file?.id in gone) closeView()
-        val left = files.size - gone.size
-        if (left > 0) {
-            _message.value = getApplication<Application>().resources.getQuantityString(R.plurals.err_delete, left, left)
-        }
+    }
+
+    /** Stop a delete between two files; the ones already gone stay gone. */
+    fun cancelDelete() {
+        deleteJob?.cancel()
     }
 
     fun messageShown() {

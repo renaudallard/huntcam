@@ -89,6 +89,11 @@
     <string name="select_all">All</string>
     <string name="select_none">None</string>
     <string name="file_selected">Selected</string>
+    <plurals name="delete_stopped">
+        <item quantity="one">Delete stopped, %1$d file deleted</item>
+        <item quantity="other">Delete stopped, %1$d files deleted</item>
+    </plurals>
+    <string name="deleting">Deleting %1$d of %2$d…</string>
     <plurals name="err_delete">
         <item quantity="one">The camera did not delete the file</item>
         <item quantity="other">The camera did not delete %1$d files</item>
