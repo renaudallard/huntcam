@@ -469,8 +469,9 @@ class WildlifeCamera(
     }
 
     override suspend fun listMedia(): List<MediaFile> {
-        // The camera's app switches to playback mode before listing.
-        switchTo(MODE_PLAYBACK)
+        // The camera's app switches to playback mode before listing; thumbnails
+        // fetched in capture mode can kill the camera's web server.
+        if (!switchTo(MODE_PLAYBACK)) throw IOException("camera refused playback mode")
         val files = mediaFolders(page("/DCIM/"), chip).flatMap { parseListing(page("/DCIM/$it/")) }
         // Correct the listing times by what the newest photo's EXIF says.
         val ref = files.filter { it.kind == MediaKind.PHOTO }.maxByOrNull { epoch(it.time) }
