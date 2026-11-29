@@ -31,6 +31,7 @@ import android.bluetooth.BluetoothDevice
 import android.content.Context
 import androidx.core.content.edit
 import it.allard.huntcam.AppLog
+import it.allard.huntcam.R
 import it.allard.huntcam.camera.AacPlayer
 import it.allard.huntcam.camera.Alert
 import it.allard.huntcam.camera.Camera
@@ -45,6 +46,7 @@ import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
 import it.allard.huntcam.camera.Mp4Writer
 import it.allard.huntcam.camera.Setting
+import it.allard.huntcam.camera.res
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
@@ -116,6 +118,10 @@ class TrailCamCamera(
                     CameraInfo(
                         model = info.optString("modelName"),
                         firmware = info.optString("fwVerName"),
+                        details = listOf(
+                            res(R.string.status_device_id) to info.optString("devId"),
+                            res(R.string.status_ble) to info.optString("bleVerName"),
+                        ).filter { it.second.isNotEmpty() },
                         mode = CaptureMode.VIDEO,
                     ),
                 ),

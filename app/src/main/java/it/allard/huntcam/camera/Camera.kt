@@ -156,11 +156,15 @@ data class CameraStatus(
     val sdFreeBytes: Long? = null,
     val sdTotalBytes: Long? = null,
     val temperatureC: Int? = null,
+    /** The camera's own clock when asked, not kept with the card. */
+    val clock: LocalDateTime? = null,
 )
 
 data class CameraInfo(
     val model: String,
     val firmware: String,
+    /** More to show on the Status tab: a label and its value. */
+    val details: List<Pair<Label, String>> = emptyList(),
     val mode: CaptureMode,
 )
 

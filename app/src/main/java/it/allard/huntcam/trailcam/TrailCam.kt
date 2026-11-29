@@ -30,6 +30,8 @@ package it.allard.huntcam.trailcam
 import it.allard.huntcam.camera.CameraStatus
 import org.json.JSONException
 import org.json.JSONObject
+import java.time.LocalDateTime
+import java.time.ZoneOffset
 import java.util.Calendar
 import java.util.UUID
 
@@ -179,5 +181,7 @@ internal fun deviceStatus(o: JSONObject): CameraStatus {
         sdFreeBytes = int("sdFreeMB")?.takeIf { it >= 0 }?.let { it * mb },
         sdTotalBytes = int("sdTotalMB")?.takeIf { it > 0 }?.let { it * mb },
         temperatureC = int("temperature"),
+        // Local seconds, written as if UTC, like everything these cameras time.
+        clock = int("timeUTC")?.takeIf { it > 0 }?.let { LocalDateTime.ofEpochSecond(it.toLong(), 0, ZoneOffset.UTC) },
     )
 }

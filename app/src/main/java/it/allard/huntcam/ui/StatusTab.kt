@@ -55,6 +55,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.allard.huntcam.AppViewModel
 import it.allard.huntcam.R
 import it.allard.huntcam.camera.CameraInfo
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 /** What the camera says about itself, as a settings style list. */
 @Composable
@@ -71,16 +73,17 @@ fun StatusTab(vm: AppViewModel, info: CameraInfo) {
             modifier = Modifier.fillMaxWidth(),
         ) {
             val rows = listOf(
-                R.string.status_model to info.model.ifEmpty { null },
-                R.string.status_firmware to info.firmware.ifEmpty { null },
-                R.string.status_battery to batteryText(status, labelled = true),
-                R.string.status_storage to storageText(status),
-                R.string.status_temperature to temperatureText(status),
-            )
+                stringResource(R.string.status_model) to info.model.ifEmpty { null },
+                stringResource(R.string.status_firmware) to info.firmware.ifEmpty { null },
+            ) + info.details.map { (label, value) -> label.text() to value } + listOf(
+                stringResource(R.string.status_battery) to batteryText(status, labelled = true),
+                stringResource(R.string.status_storage) to storageText(status),
+                stringResource(R.string.status_temperature) to temperatureText(status),
+            ) + listOfNotNull(status?.clock?.let { stringResource(R.string.status_clock) to it.format(CLOCK) })
             rows.forEachIndexed { i, (label, value) ->
                 if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 Row(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text(stringResource(label), modifier = Modifier.weight(1f))
+                    Text(label, modifier = Modifier.weight(1f))
                     Text(
                         value ?: stringResource(R.string.unknown),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -94,3 +97,5 @@ fun StatusTab(vm: AppViewModel, info: CameraInfo) {
         OutlinedButton(onClick = vm::refreshStatus) { Text(stringResource(R.string.refresh)) }
     }
 }
+
+private val CLOCK: DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
