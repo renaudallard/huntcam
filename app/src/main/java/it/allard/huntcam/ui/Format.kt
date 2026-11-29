@@ -76,7 +76,8 @@ fun storageText(s: CameraStatus?): String? {
 }
 
 @Composable
-fun temperatureText(s: CameraStatus?): String? = s?.temperatureC?.let { stringResource(R.string.temperature, it) }
+fun temperatureText(s: CameraStatus?): String? =
+    s?.temperatureC?.let { stringResource(R.string.temperature, it, Math.round(it * 9 / 5.0 + 32).toInt()) }
 
 private val WHEN: DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
 

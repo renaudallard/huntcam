@@ -24,7 +24,7 @@
     <string name="level_charging">%1$d%%, charging</string>
     <string name="sd_free">%1$s free</string>
     <string name="sd_free_of">%1$s free of %2$s</string>
-    <string name="temperature">%1$d °C</string>
+    <string name="temperature">%1$d °C / %2$d °F</string>
 
     <!-- Add device -->
     <string name="scanning_hint">Turn the camera on and keep it close to the phone.</string>
