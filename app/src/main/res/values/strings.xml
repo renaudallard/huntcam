@@ -66,6 +66,8 @@
     <string name="status_address">Bluetooth address</string>
     <string name="details">Details</string>
     <string name="connect">Connect</string>
+    <string name="keep_connected">Keep connected</string>
+    <string name="connected_now">Connected</string>
     <string name="name_title">Name this camera</string>
     <string name="name_hint">Optional; it can be changed later from its card</string>
     <string name="name_front">Front yard</string>

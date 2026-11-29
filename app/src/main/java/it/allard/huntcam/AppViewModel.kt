@@ -304,8 +304,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _nearby.value = emptyMap()
     }
 
-    /** Connect to a remembered camera, by its address. */
-    fun connect(saved: SavedCamera) {
+    /** The camera screen's tabs, for shortcuts from the home cards. */
+    enum class CameraTab { LIVE, GALLERY, STATUS, SETTINGS }
+
+    private val _openTab = MutableStateFlow<CameraTab?>(null)
+    val openTab: StateFlow<CameraTab?> = _openTab.asStateFlow()
+
+    fun tabOpened() {
+        _openTab.value = null
+    }
+
+    /** The home screen shows while a camera stays connected. */
+    private val _home = MutableStateFlow(false)
+    val home: StateFlow<Boolean> = _home.asStateFlow()
+
+    fun goHome() {
+        _home.value = true
+    }
+
+    /** Whether [saved] is the camera connected now. */
+    fun isConnected(saved: SavedCamera, camera: Camera?): Boolean =
+        camera != null && camera.state.value is CameraState.Connected && target?.device?.address == saved.address
+
+    /** Connect to a remembered camera, by its address, or go back to it if it is the one connected; then show [tab]. */
+    fun connect(saved: SavedCamera, tab: CameraTab? = null) {
+        _openTab.value = tab
+        if (isConnected(saved, _camera.value)) {
+            _home.value = false
+            return
+        }
         val device = scanner.device(saved.address) ?: return fail(R.string.err_bluetooth_off)
         connect(FoundCamera(device, saved.name, saved.brand, _nearby.value[saved.address] ?: 0))
     }
@@ -355,6 +382,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // The last camera's recording is kept even when this one cannot start.
         _camera.value?.let(::keepPhoneRecording)
         if (!preflight()) return
+        // Another camera still connected from the home screen: power it down.
+        _camera.value?.takeIf { _home.value && it.state.value is CameraState.Connected }?.let { old ->
+            viewModelScope.launch { old.disconnect() }
+        }
+        _home.value = false
         if (!auto) reconnects = 0
         connectJob?.cancel()
         saveJob?.cancel()
@@ -532,7 +564,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             cam.disconnect()
             // Unless another camera was opened meanwhile, from Try again.
-            if (_camera.value === cam) _camera.value = null
+            if (_camera.value === cam) {
+                _camera.value = null
+                _home.value = false
+            }
         }
     }
 

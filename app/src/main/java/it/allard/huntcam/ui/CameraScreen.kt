@@ -66,6 +66,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -119,6 +120,13 @@ fun CameraScreen(vm: AppViewModel, cam: Camera, snackbar: SnackbarHostState) {
     }
     var tab by rememberSaveable { mutableStateOf(Tab.LIVE) }
     var full by rememberSaveable { mutableStateOf(false) }
+    // A shortcut on the home card asked for a tab.
+    val openTab by vm.openTab.collectAsStateWithLifecycle()
+    LaunchedEffect(openTab) {
+        val t = openTab?.let { Tab.valueOf(it.name) } ?: return@LaunchedEffect
+        if (switchTab(vm, tab, t)) tab = t
+        vm.tabOpened()
+    }
     // Live view, playback and long saves stop when the screen sleeps, as in the cameras' apps.
     val view = LocalView.current
     DisposableEffect(view) {
@@ -139,7 +147,17 @@ fun CameraScreen(vm: AppViewModel, cam: Camera, snackbar: SnackbarHostState) {
                     vm.leave()
                 }) { Text(stringResource(R.string.disconnect)) }
             },
-            dismissButton = { TextButton(onClick = { leaving = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { leaving = false }) { Text(stringResource(R.string.cancel)) }
+                    // Home with the link up, back to capture mode first.
+                    TextButton(onClick = {
+                        leaving = false
+                        if (switchTab(vm, tab, Tab.LIVE)) tab = Tab.LIVE
+                        vm.goHome()
+                    }) { Text(stringResource(R.string.keep_connected)) }
+                }
+            },
         )
     }
     if (full) {
@@ -156,6 +174,20 @@ fun CameraScreen(vm: AppViewModel, cam: Camera, snackbar: SnackbarHostState) {
         // Over the tabs rather than instead, so the gallery keeps its place.
         preview?.let { Viewer(vm, it, snackbar) }
     }
+}
+
+/*
+ * Gallery and settings put a Wildlife camera in playback mode: entering
+ * one switches, leaving it switches back. False when it may not change now.
+ */
+private fun switchTab(vm: AppViewModel, from: Tab, to: Tab): Boolean {
+    if (from == to) return true
+    if ((to == Tab.GALLERY || to == Tab.SETTINGS) && !vm.mayBrowse()) return false
+    if (from == Tab.GALLERY) vm.closeGallery()
+    if (to == Tab.GALLERY) vm.openGallery()
+    if (from == Tab.SETTINGS) vm.closeSettings()
+    if (to == Tab.SETTINGS) vm.openSettings()
+    return true
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -192,15 +224,7 @@ private fun Tabs(
                 Tab.entries.forEach { t ->
                     NavigationBarItem(
                         selected = tab == t,
-                        onClick = click@{
-                            // Gallery and settings put a Wildlife camera in playback mode.
-                            if ((t == Tab.GALLERY || t == Tab.SETTINGS) && t != tab && !vm.mayBrowse()) return@click
-                            if (tab == Tab.GALLERY && t != Tab.GALLERY) vm.closeGallery()
-                            if (t == Tab.GALLERY && tab != Tab.GALLERY) vm.openGallery()
-                            if (tab == Tab.SETTINGS && t != Tab.SETTINGS) vm.closeSettings()
-                            if (t == Tab.SETTINGS && tab != Tab.SETTINGS) vm.openSettings()
-                            onTab(t)
-                        },
+                        onClick = { if (switchTab(vm, tab, t)) onTab(t) },
                         icon = { Icon(painterResource(t.icon), contentDescription = null) },
                         label = { Text(stringResource(t.label)) },
                         colors = NavigationBarItemDefaults.colors(

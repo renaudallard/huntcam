@@ -106,6 +106,7 @@ fun HomeScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit, onAdd: (
     val nearby by vm.nearby.collectAsStateWithLifecycle()
     val pictures by vm.pictures.collectAsStateWithLifecycle()
     val sortByName by vm.sortByName.collectAsStateWithLifecycle()
+    val camera by vm.camera.collectAsStateWithLifecycle()
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var sortMenu by remember { mutableStateOf(false) }
@@ -190,7 +191,9 @@ fun HomeScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit, onAdd: (
                             picture = vm.picture(cam),
                             pictureVersion = pictures,
                             rssi = nearby[cam.address],
-                            onOpen = { vm.connect(cam) },
+                            connected = vm.isConnected(cam, camera),
+                            onOpen = { tab -> vm.connect(cam, tab) },
+                            onDisconnect = vm::leave,
                             onForget = { forgetting = cam },
                             onRename = { renaming = cam },
                             onDetails = { details = cam },
@@ -312,14 +315,16 @@ private fun CameraCard(
     picture: File,
     pictureVersion: Int,
     rssi: Int?,
-    onOpen: () -> Unit,
+    connected: Boolean,
+    onOpen: (AppViewModel.CameraTab?) -> Unit,
+    onDisconnect: () -> Unit,
     onForget: () -> Unit,
     onRename: () -> Unit,
     onDetails: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     Card(
-        onClick = onOpen,
+        onClick = { onOpen(null) },
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
@@ -373,13 +378,35 @@ private fun CameraCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier.size(8.dp).clip(CircleShape)
-                            .background(if (rssi != null) Green else MaterialTheme.colorScheme.outline),
+                            .background(if (connected || rssi != null) Green else MaterialTheme.colorScheme.outline),
                     )
                     Spacer(Modifier.width(6.dp))
-                    Hint(if (rssi != null) stringResource(R.string.nearby, rssi) else stringResource(R.string.not_nearby))
+                    Hint(
+                        when {
+                            connected -> stringResource(R.string.connected_now)
+                            rssi != null -> stringResource(R.string.nearby, rssi)
+                            else -> stringResource(R.string.not_nearby)
+                        },
+                    )
                 }
                 val facts = listOfNotNull(batteryText(cam.status), storageText(cam.status), temperatureText(cam.status))
                 if (facts.isNotEmpty()) Hint(facts.joinToString("  ·  "))
+            }
+        }
+        // Straight to a tab, as TrailCam Go's cards have it, and the link from here.
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            listOf(
+                AppViewModel.CameraTab.LIVE to R.string.tab_live,
+                AppViewModel.CameraTab.GALLERY to R.string.tab_gallery,
+                AppViewModel.CameraTab.SETTINGS to R.string.tab_settings,
+            ).forEach { (tab, label) ->
+                TextButton(onClick = { onOpen(tab) }) { Text(stringResource(label)) }
+            }
+            Spacer(Modifier.weight(1f))
+            if (connected) {
+                TextButton(onClick = onDisconnect) { Text(stringResource(R.string.disconnect)) }
+            } else {
+                TextButton(onClick = { onOpen(null) }) { Text(stringResource(R.string.connect)) }
             }
         }
     }

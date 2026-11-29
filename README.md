@@ -51,7 +51,9 @@ Early. The protocol code follows what the vendor apps do (see `docs/`).
    update from a file on the phone (the WT09 does not, so it is untried). A
    low camera battery, or one about to give out, shows as a message.
 5. Leaving the camera screen, after a confirmation, turns the camera's
-   Wi-Fi off. A link that drops is joined again by itself; when the
+   Wi-Fi off, or keeps the camera connected while the home screen shows;
+   its card then has Disconnect. Card shortcuts open a camera straight on
+   Live view, Gallery or Settings. A link that drops is joined again by itself; when the
    phone cannot join a camera's Wi-Fi, the failure screen gives its name
    and password to join it by hand.
 

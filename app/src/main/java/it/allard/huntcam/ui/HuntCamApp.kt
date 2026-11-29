@@ -50,6 +50,7 @@ import it.allard.huntcam.AppViewModel
 fun HuntCamApp(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit) {
     val camera by vm.camera.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
+    val home by vm.home.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) {
@@ -67,14 +68,14 @@ fun HuntCamApp(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         val cam = camera
         when {
-            cam != null -> CameraScreen(vm, cam, snackbar)
+            cam != null && !home -> CameraScreen(vm, cam, snackbar)
             adding -> {
                 BackHandler { adding = false }
                 AddScreen(vm) { adding = false }
             }
             else -> HomeScreen(vm, granted, onGrant) { adding = true }
         }
-        if (cam == null) BottomSnackbar(snackbar)
+        if (cam == null || home) BottomSnackbar(snackbar)
     }
 }
 
