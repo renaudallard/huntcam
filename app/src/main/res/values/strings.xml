@@ -30,10 +30,6 @@
     <string name="scan_again">Scan again</string>
     <string name="no_new_camera">No new camera found.</string>
     <string name="signal">Signal %1$d dBm</string>
-    <string name="library_needed">TrailCam cameras need the library of the TrailCam Go app. Install TrailCam Go on this phone, or pick its APK or XAPK file.</string>
-    <string name="library_pick">Pick TrailCam Go file</string>
-    <string name="library_imported">TrailCam Go library imported</string>
-    <string name="library_not_found">No TrailCam Go library in that file</string>
 
     <!-- Connect -->
     <string name="step_bluetooth">Connecting over Bluetooth…</string>

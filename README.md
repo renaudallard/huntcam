@@ -104,10 +104,8 @@ app/src/main/java/it/allard/huntcam/
   camera/    brand neutral: Camera interface, BLE scanner and GATT link,
              Wi-Fi join, EXIF reader
   wildlife/  Wildlife Cam driver: protocol, HTTP client
-  trailcam/  TrailCam Go driver: BLE wake, ArLink wrapper, library import
+  trailcam/  TrailCam Go driver: BLE wake, PPPP and ArLink protocol
   ui/        Compose screens, VLC and MediaCodec live views
-app/src/main/java/com/xlink/arlink/
-             the class libArLink.so binds to
 docs/        protocol notes taken from the vendor apps
 ```
 
