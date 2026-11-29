@@ -203,7 +203,11 @@ data class CameraStatus(
     val temperatureC: Int? = null,
     /** The camera's own clock when asked, not kept with the card. */
     val clock: LocalDateTime? = null,
+    /** Whether a usable SD card is in, when the camera says; not kept with the card. */
+    val card: CardState? = null,
 )
+
+enum class CardState { OK, MISSING, ERROR }
 
 data class CameraInfo(
     val model: String,

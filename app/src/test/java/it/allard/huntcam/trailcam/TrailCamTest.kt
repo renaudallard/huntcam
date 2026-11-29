@@ -27,6 +27,7 @@
 
 package it.allard.huntcam.trailcam
 
+import it.allard.huntcam.camera.CardState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -152,5 +153,8 @@ class TrailCamTest {
         assertEquals(true, odd.charging)
         assertNull(odd.sdTotalBytes)
         assertNull(deviceStatus(org.json.JSONObject("{}")).charging)
+        assertEquals(CardState.OK, s.card)
+        assertEquals(CardState.MISSING, deviceStatus(org.json.JSONObject("""{"sdFreeMB":-1,"sdTotalMB":-1}""")).card)
+        assertEquals(CardState.ERROR, deviceStatus(org.json.JSONObject("""{"sdFreeMB":0,"sdTotalMB":0,"sdCardFormatErr":1}""")).card)
     }
 }

@@ -28,6 +28,7 @@
 package it.allard.huntcam.trailcam
 
 import it.allard.huntcam.camera.CameraStatus
+import it.allard.huntcam.camera.CardState
 import org.json.JSONException
 import org.json.JSONObject
 import java.time.LocalDateTime
@@ -183,5 +184,12 @@ internal fun deviceStatus(o: JSONObject): CameraStatus {
         temperatureC = int("temperature"),
         // Local seconds, written as if UTC, like everything these cameras time.
         clock = int("timeUTC")?.takeIf { it > 0 }?.let { LocalDateTime.ofEpochSecond(it.toLong(), 0, ZoneOffset.UTC) },
+        // As TrailCam Go reads them: no card when both sizes are -1.
+        card = when {
+            int("sdCardFormatErr") == 1 -> CardState.ERROR
+            int("sdFreeMB") == -1 && int("sdTotalMB") == -1 -> CardState.MISSING
+            int("sdTotalMB") != null -> CardState.OK
+            else -> null
+        },
     )
 }

@@ -35,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import it.allard.huntcam.R
 import it.allard.huntcam.camera.Brand
 import it.allard.huntcam.camera.CameraStatus
+import it.allard.huntcam.camera.CardState
 import it.allard.huntcam.camera.Label
 import java.time.Instant
 import java.time.ZoneId
@@ -68,6 +69,11 @@ fun batteryText(s: CameraStatus?, labelled: Boolean = false): String? {
 
 @Composable
 fun storageText(s: CameraStatus?): String? {
+    when (s?.card) {
+        CardState.MISSING -> return stringResource(R.string.sd_missing)
+        CardState.ERROR -> return stringResource(R.string.sd_error)
+        else -> {}
+    }
     val free = s?.sdFreeBytes ?: return null
     val ctx = LocalContext.current
     val f = Formatter.formatShortFileSize(ctx, free)

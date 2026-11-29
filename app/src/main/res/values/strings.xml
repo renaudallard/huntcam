@@ -76,6 +76,10 @@
         <item quantity="other">%1$d files</item>
     </plurals>
     <string name="no_files">The SD card is empty.</string>
+    <string name="sd_missing">No SD card</string>
+    <string name="sd_error">SD card error</string>
+    <string name="sd_missing_page">There is no SD card in the camera. Turn it off, put a card in, and connect again.</string>
+    <string name="sd_error_page">The camera cannot read its SD card. Format it from the Settings tab, which erases it.</string>
     <string name="no_files_of_kind">None of these on the SD card.</string>
     <string name="kind_video">Video</string>
     <string name="save">Save</string>

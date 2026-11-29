@@ -40,6 +40,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -80,6 +81,7 @@ fun StatusTab(vm: AppViewModel, info: CameraInfo) {
                 stringResource(R.string.status_storage) to storageText(status),
                 stringResource(R.string.status_temperature) to temperatureText(status),
             ) + listOfNotNull(status?.clock?.let { stringResource(R.string.status_clock) to it.format(CLOCK) })
+            val storage = stringResource(R.string.status_storage)
             rows.forEachIndexed { i, (label, value) ->
                 if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 Row(Modifier.fillMaxWidth().padding(16.dp)) {
@@ -89,6 +91,15 @@ fun StatusTab(vm: AppViewModel, info: CameraInfo) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.End,
                         modifier = Modifier.weight(1.4f),
+                    )
+                }
+                // How full the card is, when the camera tells its size.
+                val free = status?.sdFreeBytes
+                val total = status?.sdTotalBytes
+                if (label == storage && free != null && total != null && total > 0) {
+                    LinearProgressIndicator(
+                        progress = { (1f - free.toFloat() / total).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                     )
                 }
             }

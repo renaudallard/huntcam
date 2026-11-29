@@ -91,6 +91,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.allard.huntcam.AppViewModel
 import it.allard.huntcam.R
+import it.allard.huntcam.camera.CardState
 import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
 import it.allard.huntcam.camera.TimeStyle
@@ -110,6 +111,7 @@ fun GalleryTab(vm: AppViewModel) {
     val filter by vm.filter.collectAsStateWithLifecycle()
     val savedIds by vm.savedIds.collectAsStateWithLifecycle()
     val deleting by vm.deleting.collectAsStateWithLifecycle()
+    val status by vm.status.collectAsStateWithLifecycle()
     var selecting by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var confirm by remember { mutableStateOf(false) }
@@ -170,8 +172,12 @@ fun GalleryTab(vm: AppViewModel) {
         DeletingBar(deleting, vm::cancelDelete)
         // The listing runs on each visit, over the files shown from the last one.
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
-        if (media != null && files.isEmpty()) {
-            Text(stringResource(if (all.isEmpty()) R.string.no_files else R.string.no_files_of_kind), Modifier.padding(16.dp))
+        val card = status?.card
+        when {
+            card == CardState.MISSING -> Text(stringResource(R.string.sd_missing_page), Modifier.padding(16.dp))
+            card == CardState.ERROR -> Text(stringResource(R.string.sd_error_page), Modifier.padding(16.dp))
+            media != null && files.isEmpty() ->
+                Text(stringResource(if (all.isEmpty()) R.string.no_files else R.string.no_files_of_kind), Modifier.padding(16.dp))
         }
         LazyVerticalGrid(
             columns = GridCells.Fixed(COLUMNS),
