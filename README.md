@@ -22,7 +22,8 @@ Early. The protocol code follows what the vendor apps do (see `docs/`).
 3. The camera clock is set from the phone, then live view starts.
 4. The camera screen has three tabs, as in TrailCam Go: Live view
    (record, snap, full screen), Gallery and Status (model, firmware,
-   battery, storage, temperature). The gallery shows the camera's files
+   battery, storage, temperature; Wildlife cameras do not report their
+   temperature). The gallery shows the camera's files
    in a grid by day; a tap opens one full screen to view or play it,
    a long press selects several to save or delete at once.
 5. Leaving the camera screen turns the camera's Wi-Fi off.

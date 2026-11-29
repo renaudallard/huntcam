@@ -19,6 +19,7 @@
     <string name="not_nearby">Not nearby</string>
     <string name="battery">Battery %1$d%%</string>
     <string name="battery_charging">Battery %1$d%%, charging</string>
+    <string name="charging">Charging</string>
     <string name="sd_free">%1$s free</string>
     <string name="sd_free_of">%1$s free of %2$s</string>
     <string name="temperature">%1$d °C</string>

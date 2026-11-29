@@ -51,7 +51,8 @@ fun brandName(b: Brand): String = stringResource(
 
 @Composable
 fun batteryText(s: CameraStatus?): String? {
-    val pct = s?.batteryPercent ?: return null
+    // Some cameras say they charge without telling the level.
+    val pct = s?.batteryPercent ?: return if (s?.charging == true) stringResource(R.string.charging) else null
     return stringResource(if (s.charging == true) R.string.battery_charging else R.string.battery, pct)
 }
 

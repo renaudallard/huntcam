@@ -263,4 +263,23 @@ class WildlifeProtocolTest {
         assertEquals(31237341184L, valueOf(xml))
         assertNull(valueOf("<Function><Cmd>3016</Cmd><Status>1</Status></Function>"))
     }
+
+    @Test
+    fun pushes() {
+        val xml = "<?xml version=\"1.0\" ?><Function><Cmd>9019</Cmd><Status>400</Status>" +
+            "<Cmd>9020</Cmd><Status>1</Status></Function>"
+        assertEquals(mapOf("9019" to 400, "9020" to 1), cmdStatuses(xml))
+        assertEquals(emptyMap<String, Int>(), cmdStatuses("<Cmd>9019</Cmd>"))
+    }
+
+    @Test
+    fun battery() {
+        assertEquals(55 to null, batteryOf(55))
+        assertEquals(100 to null, batteryOf(400))
+        assertEquals(null to true, batteryOf(101))
+        assertEquals(null to true, batteryOf(206))
+        assertNull(batteryOf(203))
+        assertNull(batteryOf(401))
+        assertNull(batteryOf(-1))
+    }
 }

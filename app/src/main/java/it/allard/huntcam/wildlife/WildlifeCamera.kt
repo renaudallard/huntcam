@@ -46,6 +46,7 @@ import it.allard.huntcam.camera.exifTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
@@ -55,7 +56,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.io.OutputStream
 import java.time.Duration
 import java.time.LocalDateTime
@@ -84,6 +88,22 @@ class WildlifeCamera(
     @Volatile
     private var wifi: CameraWifi? = null
     private var heartbeat: Job? = null
+    private var pushes: Job? = null
+
+    @Volatile
+    private var pushSocket: Socket? = null
+
+    /** Percentage and charging from the last battery push. */
+    @Volatile
+    private var battery: Pair<Int?, Boolean?>? = null
+
+    /** The solar panel charges, from the last 9020 push. */
+    @Volatile
+    private var solar: Boolean? = null
+
+    // The first push comes a moment after the connection: worth one short wait.
+    private val firstBattery = CompletableDeferred<Unit>()
+    private var batteryWaited = false
     private var codeAnswer: CompletableDeferred<String>? = null
     private var liveVideo = ""
     private var livePhoto = ""
@@ -115,6 +135,7 @@ class WildlifeCamera(
 
             set(CameraState.Connecting(Step.SYNC))
             set(CameraState.Connected(sync()))
+            pushes = scope.launch(Dispatchers.IO) { listen() }
             heartbeat = scope.launch {
                 while (isActive) {
                     delay(HEARTBEAT_MS)
@@ -289,6 +310,9 @@ class WildlifeCamera(
     override fun close() {
         heartbeat?.cancel()
         heartbeat = null
+        pushes?.cancel()
+        pushes = null
+        pushSocket?.close()
         wifi?.release()
         wifi = null
     }
@@ -309,7 +333,60 @@ class WildlifeCamera(
      * 3017 gives the free space in bytes. The battery only comes as pushes
      * on TCP port 3333 when it changes, so it stays unknown here.
      */
-    override suspend fun status(): CameraStatus = CameraStatus(sdFreeBytes = valueOf(http.command("3017")))
+    override suspend fun status(): CameraStatus {
+        val free = valueOf(http.command("3017"))
+        if (battery == null && !batteryWaited) {
+            batteryWaited = true
+            withTimeoutOrNull(BATTERY_WAIT_MS) { firstBattery.await() }
+        }
+        val b = battery
+        return CameraStatus(sdFreeBytes = free, batteryPercent = b?.first, charging = b?.second ?: solar)
+    }
+
+    /*
+     * The camera pushes changes on TCP port 3333, the battery among them
+     * (9019), as XML like its HTTP replies. Its app keeps this socket open
+     * and never writes to it.
+     */
+    private fun listen() {
+        val s = Socket()
+        pushSocket = s
+        try {
+            s.connect(InetSocketAddress(http.host, PUSH_PORT), PUSH_CONNECT_MS)
+            val input = s.getInputStream()
+            val buf = ByteArray(1024)
+            val pending = StringBuilder()
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                pending.append(String(buf, 0, n, Charsets.UTF_8))
+                while (true) {
+                    val end = pending.indexOf(PUSH_END)
+                    if (end < 0) break
+                    push(pending.substring(0, end + PUSH_END.length))
+                    pending.delete(0, end + PUSH_END.length)
+                }
+                // Junk without an end tag must not grow forever.
+                if (pending.length > PUSH_MAX) pending.setLength(0)
+            }
+            AppLog.i(TAG, "push socket closed by the camera")
+        } catch (e: IOException) {
+            if (pushes?.isActive == true) AppLog.w(TAG, "push socket: ${e.message}")
+        } finally {
+            s.close()
+        }
+    }
+
+    private fun push(xml: String) {
+        val values = cmdStatuses(xml)
+        AppLog.i(TAG, "push $values")
+        values["9019"]?.let { v ->
+            battery = batteryOf(v) ?: battery
+            AppLog.i(TAG, "battery $v -> $battery")
+            firstBattery.complete(Unit)
+        }
+        values["9020"]?.let { solar = it == 1 }
+    }
 
     override suspend fun listMedia(): List<MediaFile> {
         // The camera's app switches to playback mode before listing.
@@ -353,6 +430,11 @@ class WildlifeCamera(
         const val MODE_PHOTO = 0
         const val MODE_VIDEO = 1
         const val MODE_PLAYBACK = 2
+        const val PUSH_PORT = 3333
+        const val PUSH_CONNECT_MS = 5_000
+        const val PUSH_END = "</Function>"
+        const val PUSH_MAX = 16 * 1024
+        const val BATTERY_WAIT_MS = 2_000L
         const val SWITCH_TIMEOUT_MS = 15_000
         const val HEARTBEAT_MS = 20_000L
         const val HANDSHAKE_TIMEOUT_MS = 40_000L
