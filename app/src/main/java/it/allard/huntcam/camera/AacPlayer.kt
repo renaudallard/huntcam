@@ -90,12 +90,19 @@ class AacPlayer : Closeable {
         } catch (e: Exception) {
             AppLog.e(TAG, "audio failed", e)
         } finally {
+            // stop() throws in an error state: release whatever happened.
             codec?.let {
-                it.stop()
+                try {
+                    it.stop()
+                } catch (_: IllegalStateException) {
+                }
                 it.release()
             }
             track?.let {
-                it.stop()
+                try {
+                    it.stop()
+                } catch (_: IllegalStateException) {
+                }
                 it.release()
             }
         }
@@ -106,8 +113,13 @@ class AacPlayer : Closeable {
         val fmt = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, f.sampleRate, f.channels)
         fmt.setByteBuffer("csd-0", ByteBuffer.wrap(f.audioSpecificConfig()))
         val c = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
-        c.configure(fmt, null, null, 0)
-        c.start()
+        try {
+            c.configure(fmt, null, null, 0)
+            c.start()
+        } catch (e: RuntimeException) {
+            c.release()
+            throw e
+        }
         codec = c
         AppLog.i(TAG, "AAC ${f.sampleRate} Hz, ${f.channels} channel(s)")
         return c
