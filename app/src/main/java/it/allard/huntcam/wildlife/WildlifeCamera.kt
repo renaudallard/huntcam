@@ -44,6 +44,7 @@ import it.allard.huntcam.camera.EXIF_HEAD_BYTES
 import it.allard.huntcam.camera.GattLink
 import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
+import it.allard.huntcam.camera.RecordingEvent
 import it.allard.huntcam.camera.Setting
 import it.allard.huntcam.camera.WifiDetails
 import it.allard.huntcam.camera.exifTime
@@ -111,6 +112,8 @@ class WildlifeCamera(
     override val statusChanged: Flow<Unit> = changes
     private val warnings = MutableSharedFlow<Alert>(extraBufferCapacity = 1)
     override val alerts: Flow<Alert> = warnings
+    private val recording = MutableSharedFlow<RecordingEvent>(extraBufferCapacity = 8)
+    override val recordingEvents: Flow<RecordingEvent> = recording
     private var warnedLow = false
     private var codeAnswer: CompletableDeferred<String>? = null
     private var liveVideo = ""
@@ -456,6 +459,13 @@ class WildlifeCamera(
         val before = battery to solar
         values["9019"]?.let { v -> battery = batteryOf(v) ?: battery }
         values["9020"]?.let { solar = it == 1 }
+        // 3020: 8 started, 9 stopped, -7 stopped with the card full; 2020: seconds recorded.
+        when (values["3020"]) {
+            8 -> recording.tryEmit(RecordingEvent.Running(0))
+            9 -> recording.tryEmit(RecordingEvent.Stopped(cardFull = false))
+            -7 -> recording.tryEmit(RecordingEvent.Stopped(cardFull = true))
+        }
+        values["2020"]?.takeIf { it >= 0 }?.let { recording.tryEmit(RecordingEvent.Running(it)) }
         if ((battery to solar) != before) {
             AppLog.i(TAG, "battery $battery, solar $solar")
             changes.tryEmit(Unit)

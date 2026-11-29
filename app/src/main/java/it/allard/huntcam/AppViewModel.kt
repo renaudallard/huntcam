@@ -53,6 +53,7 @@ import it.allard.huntcam.camera.CaptureMode
 import it.allard.huntcam.camera.FoundCamera
 import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
+import it.allard.huntcam.camera.RecordingEvent
 import it.allard.huntcam.camera.Setting
 import it.allard.huntcam.ui.FrameGrabber
 import it.allard.huntcam.wildlife.OsdReader
@@ -358,6 +359,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     reconnect(found)
                 }
                 launch {
+                    cam.recordingEvents.collect(::recordingEvent)
+                }
+                launch {
                     cam.alerts.collect {
                         AppLog.i(TAG, "alert $it")
                         fail(if (it == Alert.BATTERY_LOW) R.string.alert_battery_low else R.string.alert_power_off)
@@ -556,6 +560,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _recordingSince.value = if (on) System.currentTimeMillis() else null
             } else {
                 fail(R.string.err_record)
+            }
+        }
+    }
+
+    /*
+     * The camera's word on its recording beats ours: it stops at its set
+     * length or when the card fills, and counts the seconds itself.
+     */
+    private fun recordingEvent(e: RecordingEvent) {
+        when (e) {
+            is RecordingEvent.Running -> {
+                _recording.value = true
+                _mode.value = CaptureMode.VIDEO
+                _recordingSince.value = System.currentTimeMillis() - e.seconds * 1000L
+            }
+            is RecordingEvent.Stopped -> {
+                if (phoneRecording == null) {
+                    _recording.value = false
+                    _recordingSince.value = null
+                }
+                if (e.cardFull) fail(R.string.err_card_full)
             }
         }
     }

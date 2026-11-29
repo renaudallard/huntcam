@@ -214,6 +214,7 @@
     <string name="err_mode">The camera refused the mode change</string>
     <string name="err_photo">The camera did not take the photo</string>
     <string name="err_record">The camera refused to record</string>
+    <string name="err_card_full">The SD card is full</string>
     <string name="err_phone_photo">Could not save the live picture</string>
     <string name="err_phone_record">Could not save the recording</string>
     <string name="err_download">Could not save %1$s: %2$s</string>

@@ -93,6 +93,9 @@ interface Camera {
     /** Warnings the camera raises, like a flat battery. */
     val alerts: Flow<Alert> get() = emptyFlow()
 
+    /** What the camera says of its own recording, which it may start or stop by itself. */
+    val recordingEvents: Flow<RecordingEvent> get() = emptyFlow()
+
     /** What each mode shoots at, as the camera words it (like "4K P30"), when it says. */
     suspend fun resolutions(): Map<CaptureMode, String> = emptyMap()
 
@@ -136,6 +139,14 @@ fun interface FrameSink {
 enum class CaptureMode { PHOTO, VIDEO }
 
 enum class Alert { BATTERY_LOW, POWER_OFF_SOON }
+
+sealed interface RecordingEvent {
+    /** Recording, [seconds] long so far. */
+    data class Running(val seconds: Int) : RecordingEvent
+
+    /** Stopped, by the user, at the set length, or because [cardFull]. */
+    data class Stopped(val cardFull: Boolean) : RecordingEvent
+}
 
 /** A camera's access point. */
 data class WifiDetails(val ssid: String, val passphrase: String)
