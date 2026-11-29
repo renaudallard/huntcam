@@ -111,6 +111,10 @@ interface Camera {
 
     /** Copy [file] into [out], telling [progress] the percentage done. */
     suspend fun download(file: MediaFile, out: OutputStream, progress: (Int) -> Unit = {})
+
+    /** The name [download]'s copy goes by on the phone. */
+    fun savedName(file: MediaFile): String = file.name
+
     suspend fun delete(file: MediaFile): Boolean
 }
 

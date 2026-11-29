@@ -758,7 +758,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 _message.value = error ?: if (files.size == 1) {
-                    app.getString(R.string.saved, files[0].name)
+                    app.getString(R.string.saved, cam.savedName(files[0]))
                 } else {
                     app.resources.getQuantityString(R.plurals.saved_count, files.size, files.size)
                 }
@@ -830,7 +830,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun save(cam: Camera, file: MediaFile, progress: (Int) -> Unit) = withContext(Dispatchers.IO) {
         // The copy made for the viewer saves a second transfer.
         val cached = _preview.value?.takeIf { it.file.id == file.id }?.local
-        publish(file.name, file.kind == MediaKind.PHOTO) { o ->
+        publish(cam.savedName(file), file.kind == MediaKind.PHOTO) { o ->
             if (cached != null) cached.inputStream().use { it.copyTo(o) } else cam.download(file, o, progress)
         }
     }

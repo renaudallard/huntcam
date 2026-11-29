@@ -386,6 +386,10 @@ class TrailCamCamera(
     /* The listing already carries the camera's clock. */
     override suspend fun captureTime(file: MediaFile): LocalDateTime? = file.time
 
+    /* Videos, AVI ones too, come out of saveVideo as MP4. */
+    override fun savedName(file: MediaFile): String =
+        if (file.kind == MediaKind.PHOTO) file.name else file.name.substringBeforeLast('.') + ".MP4"
+
     override suspend fun download(file: MediaFile, out: OutputStream, progress: (Int) -> Unit) {
         val (type, dir, num) = address(file)
         if (file.kind == MediaKind.PHOTO) {
