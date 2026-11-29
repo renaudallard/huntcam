@@ -20,7 +20,8 @@ Early. The protocol code follows what the vendor apps do (see `docs/`).
    camera starts its access point, and Android shows its dialog to join
    it. The whole app is then bound to that network. A remembered camera
    can be renamed on the phone from its card's menu.
-3. The camera clock is set from the phone, then live view starts.
+3. The camera clock is set from the phone, then live view starts. It
+   pauses while the app is in the background.
 4. The camera screen has four tabs, as in TrailCam Go: Live view
    (record, snap, full screen), Gallery, Status (model, firmware,
    battery, storage, temperature; Wildlife cameras only print their
@@ -50,8 +51,10 @@ needed; `docs/arlink-protocol.md` describes it. HuntCam logs in with the
 default password, admin; if it was changed in TrailCam Go, HuntCam asks
 for it once and remembers it for that camera. As in TrailCam Go, snap
 and record keep what live view shows: the picture goes to
-`Pictures/HuntCam`, the live stream to `Movies/HuntCam`. A Sound
-button plays the camera's live sound.
+`Pictures/HuntCam`, the live stream to `Movies/HuntCam`; a recording
+goes on in other tabs and in the background. A Sound
+button plays the camera's live sound. The camera sends saved videos by
+playing them back, so they are saved as MP4, AVI ones included.
 
 ## Logs
 
@@ -75,6 +78,9 @@ The debug build writes under `it.allard.huntcam.debug` instead. Past
 | Nearby Wi-Fi devices (Android 13+), location (Android 12) | join the camera access point |
 | Network and Wi-Fi state | request and bind the camera network |
 | Internet | talk to the camera over HTTP |
+
+Once they were refused for good, Android shows no dialog any more: the
+Grant access button then opens the app's settings page.
 
 The camera only speaks plain HTTP, so cleartext traffic is allowed.
 
