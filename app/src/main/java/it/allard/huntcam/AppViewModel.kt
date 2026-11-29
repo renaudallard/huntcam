@@ -299,6 +299,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!preflight()) return
         if (!auto) reconnects = 0
         connectJob?.cancel()
+        saveJob?.cancel()
         stopScan()
         stopWatching()
         val cam = found.open(getApplication(), viewModelScope)
@@ -438,6 +439,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         AppLog.i(TAG, "leave ${cam.name} while ${cam.state.value}")
         keepPhoneRecording(cam)
         connectJob?.cancel()
+        saveJob?.cancel()
         // An unknown signal (0) would read as a strong one, so only pass on a real one.
         justLeft = target?.takeIf { it.rssi != 0 }?.let { it.device.address to it.rssi }
         closeView()
