@@ -315,6 +315,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         stopScan()
         stopWatching()
         val cam = found.open(getApplication(), viewModelScope)
+        // Unfiltered for another camera; the same one, reconnected, keeps it.
+        if (target?.device?.address != found.device.address) _filter.value = null
         target = found
         _camera.value = cam
         _recording.value = false
