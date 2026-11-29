@@ -63,6 +63,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -319,20 +320,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         shotTimes.clear()
         connectJob = viewModelScope.launch {
             cam.connect()
+            // A reconnection that failed is tried again, up to the limit.
+            // Not when cancelled meanwhile: a blocked request may fail rather than see it.
+            if (auto && isActive && cam.state.value is CameraState.Failed) reconnect(found)
             (cam.state.value as? CameraState.Connected)?.let {
                 _mode.value = it.info.mode
                 remember(found, it.info)
                 refreshStatus()
                 exclusive { readResolutions(cam) }
                 reconnects = 0
-                // A camera whose link drops is joined again by itself, twice at most in a row.
+                // A camera whose link drops is joined again by itself.
                 launch {
                     val lost = cam.state.first { s -> s is CameraState.Failed }
-                    if (reconnects < MAX_RECONNECTS) {
-                        reconnects++
-                        AppLog.w(TAG, "$lost: reconnecting, attempt $reconnects")
-                        connect(found, auto = true)
-                    }
+                    AppLog.w(TAG, "$lost")
+                    reconnect(found)
                 }
                 launch {
                     cam.alerts.collect {
@@ -343,6 +344,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 cam.statusChanged.collect { refreshStatus() }
             }
         }
+    }
+
+    /* Twice at most in a row without a connection in between. */
+    private fun reconnect(found: FoundCamera) {
+        if (reconnects >= MAX_RECONNECTS) return
+        reconnects++
+        AppLog.w(TAG, "reconnecting, attempt $reconnects")
+        connect(found, auto = true)
     }
 
     /** Add or update the camera on the home screen after a successful connection. */
