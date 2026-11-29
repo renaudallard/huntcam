@@ -178,7 +178,7 @@ fun GalleryTab(vm: AppViewModel) {
                     Cell(
                         vm = vm,
                         file = f,
-                        saved = vm.savedKey(f) in savedIds,
+                        saved = vm.isSaved(f, savedIds),
                         selecting = selecting,
                         selected = f.id in selected,
                         onClick = {

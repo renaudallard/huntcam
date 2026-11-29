@@ -150,8 +150,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _savedIds = MutableStateFlow<Set<String>>(emptySet())
     val savedIds: StateFlow<Set<String>> = _savedIds.asStateFlow()
 
-    /** A file's key among saved ones: cameras reuse names after a format, so the time too. */
-    fun savedKey(f: MediaFile) = "${f.id}@${f.time}"
+    /** A file's key among saved ones. */
+    fun savedKey(f: MediaFile) = f.key
+
+    /** Whether [f] is among [ids], also as 0.0.7 marked it: by name and listed time. */
+    fun isSaved(f: MediaFile, ids: Set<String>) = f.key in ids || "${f.id}@${f.time}" in ids
 
     private fun markSaved(f: MediaFile) {
         val address = target?.device?.address ?: return

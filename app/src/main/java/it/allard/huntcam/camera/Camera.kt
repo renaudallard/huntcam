@@ -154,6 +154,11 @@ data class MediaFile(
     val time: LocalDateTime?,
     /** A video's length in seconds, when the listing tells it. */
     val seconds: Int? = null,
+    /**
+     * The same for this file while it is on the card: names come back after
+     * a format, and [time] may be corrected after listing.
+     */
+    val key: String = id,
 )
 
 /** What a camera reports about itself; null is unknown. */
