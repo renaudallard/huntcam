@@ -89,6 +89,7 @@ private enum class Tab(val label: Int, val icon: Int) {
     LIVE(R.string.tab_live, R.drawable.ic_live),
     GALLERY(R.string.tab_gallery, R.drawable.ic_gallery),
     STATUS(R.string.tab_status, R.drawable.ic_status),
+    SETTINGS(R.string.tab_settings, R.drawable.ic_settings),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -158,6 +159,8 @@ private fun Tabs(
                         onClick = {
                             if (tab == Tab.GALLERY && t != Tab.GALLERY) vm.closeGallery()
                             if (t == Tab.GALLERY && tab != Tab.GALLERY) vm.openGallery()
+                            if (tab == Tab.SETTINGS && t != Tab.SETTINGS) vm.closeSettings()
+                            if (t == Tab.SETTINGS && tab != Tab.SETTINGS) vm.openSettings()
                             onTab(t)
                         },
                         icon = { Icon(painterResource(t.icon), contentDescription = null) },
@@ -179,6 +182,7 @@ private fun Tabs(
                 Tab.LIVE -> LiveTab(vm, cam, onFullScreen)
                 Tab.GALLERY -> GalleryTab(vm)
                 Tab.STATUS -> StatusTab(vm, info)
+                Tab.SETTINGS -> SettingsTab(vm)
             }
         }
     }

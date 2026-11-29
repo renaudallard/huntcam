@@ -45,6 +45,7 @@ import it.allard.huntcam.camera.CaptureMode
 import it.allard.huntcam.camera.FoundCamera
 import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
+import it.allard.huntcam.camera.Setting
 import it.allard.huntcam.wildlife.OsdReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -113,6 +114,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _media = MutableStateFlow<List<MediaFile>?>(null)
     val media: StateFlow<List<MediaFile>?> = _media.asStateFlow()
+
+    private val _settings = MutableStateFlow<List<Setting>?>(null)
+    val settings: StateFlow<List<Setting>?> = _settings.asStateFlow()
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
@@ -223,6 +227,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _recording.value = false
         _recordingSince.value = null
         _media.value = null
+        _settings.value = null
         _status.value = null
         printedTemperature = null
         closeView()
@@ -396,24 +401,41 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * camera in playback mode, as its app does on each visit. In capture
      * mode a few thumbnail requests at once made its web server die.
      */
-    fun openGallery() = queue { cam ->
+    fun openGallery() = queue { cam -> restoringMode(cam) { _media.value = cam.listMedia() } }
+
+    /** Leaving the gallery: back to capture mode, once the save in progress is done. */
+    fun closeGallery() = queue { cam ->
+        _saving.first { it == null }
+        applyMode(cam, _mode.value)
+    }
+
+    /** Settings are read in playback mode on Wildlife cameras, like the gallery. */
+    fun openSettings() = queue { cam -> restoringMode(cam) { _settings.value = cam.settings() } }
+
+    fun closeSettings() = queue { cam -> applyMode(cam, _mode.value) }
+
+    /** Send one change, then read the settings and the status again, the card may have changed. */
+    fun changeSetting(key: String, value: String) = queue { cam ->
+        AppLog.i(TAG, "setting $key = $value")
+        if (!cam.changeSetting(key, value)) fail(R.string.err_setting)
+        _settings.value = cam.settings()
+        refreshStatus()
+    }
+
+    /*
+     * [block] may have left the camera in playback mode: when it fails, put
+     * the camera back in the mode the live screen shows.
+     */
+    private suspend fun restoringMode(cam: Camera, block: suspend () -> Unit) {
         try {
-            _media.value = cam.listMedia()
+            block()
         } catch (e: IOException) {
-            // Listing switched the camera to playback, put it back in the
-            // mode the live screen shows.
             try {
                 cam.setMode(_mode.value)
             } catch (_: IOException) {
             }
             throw e
         }
-    }
-
-    /** Leaving the gallery: back to capture mode, once the save in progress is done. */
-    fun closeGallery() = queue { cam ->
-        _saving.first { it == null }
-        applyMode(cam, _mode.value)
     }
 
     suspend fun thumbnail(file: MediaFile): ImageBitmap? {

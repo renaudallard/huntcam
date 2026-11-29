@@ -20,12 +20,16 @@ Early. The protocol code follows what the vendor apps do (see `docs/`).
    camera starts its access point, and Android shows its dialog to join
    it. The whole app is then bound to that network.
 3. The camera clock is set from the phone, then live view starts.
-4. The camera screen has three tabs, as in TrailCam Go: Live view
-   (record, snap, full screen), Gallery and Status (model, firmware,
+4. The camera screen has four tabs, as in TrailCam Go: Live view
+   (record, snap, full screen), Gallery, Status (model, firmware,
    battery, storage, temperature; Wildlife cameras only print their
-   temperature on the picture, so it is read from live view). The gallery shows the camera's files
-   in a grid by day; a tap opens one full screen to view or play it,
-   a long press selects several to save or delete at once.
+   temperature on the picture, so it is read from live view) and
+   Settings. The gallery shows the camera's files in a grid by day; a
+   tap opens one full screen to view or play it, a long press selects
+   several to save or delete at once. Settings lists what the camera's
+   own app offers, greying out what the current mode makes pointless;
+   formatting the card and restoring defaults ask first. Camera
+   passwords, screen lock codes and firmware updates are left out.
 5. Leaving the camera screen turns the camera's Wi-Fi off.
 
 Saved files go to `Pictures/HuntCam` and `Movies/HuntCam`.

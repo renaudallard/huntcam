@@ -50,6 +50,7 @@
     <string name="tab_live">Live view</string>
     <string name="tab_gallery">Gallery</string>
     <string name="tab_status">Status</string>
+    <string name="tab_settings">Settings</string>
     <string name="record">Record</string>
     <string name="stop">Stop</string>
     <string name="snap">Snap</string>
@@ -95,6 +96,98 @@
     <string name="saving">Saving %1$s… %2$d%%</string>
     <string name="saving_unknown">Saving %1$s…</string>
 
+    <!-- Settings -->
+    <string name="no_settings">HuntCam knows no settings for this camera.</string>
+    <string name="set_off">Off</string>
+    <string name="set_on">On</string>
+    <string name="set_mode">Mode</string>
+    <string name="set_capture_mode">Capture mode</string>
+    <string name="set_photo">Photo</string>
+    <string name="set_video">Video</string>
+    <string name="set_photo_video">Photo and video</string>
+    <string name="set_image_size">Image size</string>
+    <string name="set_image_size_day">Image size (day)</string>
+    <string name="set_image_size_night">Image size (night)</string>
+    <string name="set_resolution">Video resolution</string>
+    <string name="set_resolution_day">Video resolution (day)</string>
+    <string name="set_resolution_night">Video resolution (night)</string>
+    <string name="set_burst">Photos per trigger</string>
+    <plurals name="set_photos">
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
+    </plurals>
+    <string name="set_record_time">Video length</string>
+    <string name="set_record_audio">Record audio</string>
+    <string name="set_loop_recording">Loop recording</string>
+    <string name="set_pir_interval">PIR interval</string>
+    <string name="set_pir_delay">Detection delay</string>
+    <string name="set_pir_sensitivity">PIR sensitivity</string>
+    <string name="set_high">High</string>
+    <string name="set_medium">Medium</string>
+    <string name="set_low">Low</string>
+    <string name="set_ir_led">IR LED</string>
+    <string name="set_fill_light">Fill light</string>
+    <string name="set_auto">Auto</string>
+    <string name="set_economy">Economy</string>
+    <string name="set_trigger_mode">Trigger mode</string>
+    <string name="set_motion">Motion detection</string>
+    <string name="set_timelapse">Time lapse</string>
+    <string name="set_interval_time">Time lapse interval</string>
+    <string name="set_work_hours">Work hours</string>
+    <string name="set_timer_start">Period %1$d start</string>
+    <string name="set_timer_end">Period %1$d end</string>
+    <string name="set_time_format">Time format</string>
+    <string name="set_12h">12 hours</string>
+    <string name="set_24h">24 hours</string>
+    <string name="set_date_stamp">Date stamp</string>
+    <string name="set_camera_name">Camera name</string>
+    <string name="set_camera_name_hint">Up to 12 letters and digits</string>
+    <string name="set_wifi_off">Wi-Fi off after</string>
+    <plurals name="set_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <string name="set_format">Format SD card</string>
+    <string name="set_format_question">Format the SD card? Every file on it is erased.</string>
+    <string name="set_defaults">Default settings</string>
+    <string name="set_defaults_question">Restore the camera\'s default settings?</string>
+    <string name="set_period">Period capture</string>
+    <string name="set_motion_period">Motion detection and period capture</string>
+    <string name="set_motion_timelapse">Motion detection and time lapse</string>
+    <string name="set_photo_or_video">Photo or video</string>
+    <string name="set_detection_interval">Detection interval</string>
+    <string name="set_side_pir">Side PIR</string>
+    <string name="set_capture_interval">Capture interval</string>
+    <string name="set_frame_rate">Frame rate</string>
+    <string name="set_fps">%1$d fps</string>
+    <string name="set_work_start">Work hours start</string>
+    <string name="set_work_end">Work hours end</string>
+    <string name="set_date_format">Date format</string>
+    <string name="set_sync_time">Set camera clock</string>
+    <string name="set_sync_time_question">Set the camera clock to the phone\'s time?</string>
+    <string name="set_language">Camera language</string>
+    <string name="set_mic_volume">Microphone volume</string>
+    <string name="set_speaker_volume">Speaker volume</string>
+    <string name="set_infrared">Infrared light</string>
+    <string name="set_starlight">Starlight night vision</string>
+    <string name="set_night_vision">Night vision</string>
+    <string name="set_infrared_light">Infrared light</string>
+    <string name="set_white_light">White light</string>
+    <string name="set_smart_light">Intelligent</string>
+    <string name="set_info_bar">Information bar</string>
+    <string name="set_wifi_led">Wi-Fi LED</string>
+    <string name="set_screen">Screen on when connected</string>
+    <plurals name="set_seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+    <plurals name="set_hours">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <string name="set_range">Between %1$s and %2$s</string>
+    <string name="set_at_least">At least %1$s</string>
+
     <!-- Common -->
     <string name="ok">OK</string>
     <string name="cancel">Cancel</string>
@@ -109,4 +202,5 @@
     <string name="err_download">Could not save %1$s: %2$s</string>
     <string name="err_open">Could not open %1$s: %2$s</string>
     <string name="err_delete">The camera did not delete the file</string>
+    <string name="err_setting">The camera refused the change</string>
 </resources>

@@ -30,6 +30,7 @@ package it.allard.huntcam.trailcam
 import it.allard.huntcam.camera.CameraStatus
 import org.json.JSONException
 import org.json.JSONObject
+import java.util.Calendar
 import java.util.UUID
 
 /*
@@ -138,6 +139,12 @@ internal fun wakeReply(body: ByteArray): WakeReply {
     val pwd = o.optString("pwd")
     if (ssid.isEmpty() || bssid.isEmpty() || pwd.isEmpty()) return WakeReply.Refused("camera sent no Wi-Fi details")
     return WakeReply.Wifi(ssid, bssid, pwd)
+}
+
+/** The phone's local wall clock in seconds, as if it were UTC: how these cameras keep time. */
+internal fun localSeconds(): Long {
+    val c = Calendar.getInstance()
+    return (System.currentTimeMillis() + c.get(Calendar.ZONE_OFFSET) + c.get(Calendar.DST_OFFSET)) / 1000
 }
 
 /** A JSON flag the camera sends as true/false or as 1/0, like TrailCam Go reads it. */

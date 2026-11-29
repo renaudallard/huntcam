@@ -42,6 +42,7 @@ import it.allard.huntcam.camera.EXIF_HEAD_BYTES
 import it.allard.huntcam.camera.GattLink
 import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
+import it.allard.huntcam.camera.Setting
 import it.allard.huntcam.camera.exifTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -111,6 +112,13 @@ class WildlifeCamera(
     // From the BLE version string: shown as the firmware, and the chip
     // decides which folders hold media.
     private var firmware = ""
+
+    // 3012 String1, which picks the settings the camera's app lists.
+    private var project = ""
+
+    // Last mode set with 3001, -1 when unsure.
+    @Volatile
+    private var cameraMode = -1
     private var chip = "675"
 
     private class Credentials(
@@ -256,6 +264,7 @@ class WildlifeCamera(
         // WT03S sends "Apr 25 2026, 17:51:47"), String4 OTG, String5 and
         // String6 the live URLs for video and photo mode.
         val s = stringsOf(http.command("3012"))
+        project = s.getOrNull(1).orEmpty()
         val fallback = "http://${http.host}:${Wildlife.LIVE_PORT}"
         liveVideo = s.getOrNull(5)?.takeIf { it.isNotBlank() } ?: fallback
         livePhoto = s.getOrNull(6)?.takeIf { it.isNotBlank() } ?: fallback
@@ -321,7 +330,31 @@ class WildlifeCamera(
         switchTo(if (mode == CaptureMode.PHOTO) MODE_PHOTO else MODE_VIDEO)
 
     // Switching took up to 3 s, and over 5 s right after a 20 MB download.
-    private suspend fun switchTo(mode: Int): Boolean = http.ok("3001", par = "$mode", timeoutMs = SWITCH_TIMEOUT_MS)
+    private suspend fun switchTo(mode: Int): Boolean {
+        cameraMode = -1
+        val ok = http.ok("3001", par = "$mode", timeoutMs = SWITCH_TIMEOUT_MS)
+        if (ok) cameraMode = mode
+        return ok
+    }
+
+    /*
+     * Settings are read and changed in playback mode, as the camera's app
+     * does; the caller switches back with setMode.
+     */
+    override suspend fun settings(): List<Setting> {
+        if (cameraMode != MODE_PLAYBACK && !switchTo(MODE_PLAYBACK)) throw IOException("camera refused settings mode")
+        // Without an empty str the camera answers 3031 with -21, its app always sends one.
+        val menus = settingsMenus(http.command("3031", str = ""))
+        val values = cmdStatuses(http.command("3014"))
+        return wildlifeSettings(project, chip, values, menus)
+    }
+
+    override suspend fun changeSetting(key: String, value: String): Boolean = when (key) {
+        // Its app allows letters and digits only, so nothing needs escaping.
+        SET_NAME -> CAMERA_NAME.matches(value) && http.ok(key, str = value)
+        SET_FORMAT, SET_DEFAULTS -> http.ok(key, par = value, timeoutMs = ACTION_TIMEOUT_MS)
+        else -> value.toIntOrNull() != null && http.ok(key, par = value)
+    }
 
     override suspend fun takePhoto(): Boolean = http.ok("1001")
 
@@ -433,6 +466,7 @@ class WildlifeCamera(
         const val PUSH_END = "</Function>"
         const val PUSH_MAX = 16 * 1024
         const val SWITCH_TIMEOUT_MS = 15_000
+        const val ACTION_TIMEOUT_MS = 30_000
         const val HEARTBEAT_MS = 20_000L
         const val HANDSHAKE_TIMEOUT_MS = 40_000L
         const val TAG = "wildlife"

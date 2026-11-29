@@ -1,0 +1,181 @@
+{
+ "workTimeStartMin": 0,
+ "WiFiLedEnable": true,
+ "pirSens": 2,
+ "dateFormat": 2,
+ "lum": 0,
+ "workTimeOnOff": 0,
+ "defaultMicVolume": 80,
+ "detectionAreaVertex0X": 0,
+ "detectionAreaVertex0Y": 0,
+ "timeDst": 0,
+ "isSolarCharging": false,
+ "charsecureCode3": "",
+ "fwVerCode": 1417,
+ "charsecureCode2": "",
+ "charsecureCode1": "",
+ "charsecureCode0": "",
+ "bleVerName": "4.1.7",
+ "longitude": "",
+ "shootMode": 2,
+ "devId": "F4:C1:56:14:66:E4",
+ "osdInfoEnable": true,
+ "batPercent": 100,
+ "continuousShootCnt": 1,
+ "cameraNameOnOff": 0,
+ "defaultSpkVolume": 80,
+ "customName": "FuKe",
+ "languageCode": "en",
+ "sdCardFormatErr": 0,
+ "fwVerName": "WOLFANG WT09 V2.1.0.2-D",
+ "detectionAreaVertex1Y": 0,
+ "emergencyBatPercent": 200,
+ "detectionAreaVertex1X": 0,
+ "timeUTC": 1795950091,
+ "pirCoolingTime": 30,
+ "bleVerCode": 417,
+ "picResolution": 11,
+ "workMode": 0,
+ "sidePirOnOff": 1,
+ "latitude": "",
+ "timeZoneOffset": 0,
+ "workTimeEndHour": 23,
+ "sdFreeMB": 58946,
+ "enableAiFilter": 0,
+ "curBatType": 2,
+ "timelapseInterval": 30,
+ "result": 0,
+ "pwrFreq": 0,
+ "capability": {
+  "videoResolutions": [
+   {
+    "resolution": 1
+   },
+   {
+    "resolution": 2
+   },
+   {
+    "resolution": 4
+   },
+   {
+    "resolution": 5
+   }
+  ],
+  "languages": [
+   {
+    "langCode": "en"
+   },
+   {
+    "langCode": "de"
+   },
+   {
+    "langCode": "fr"
+   },
+   {
+    "langCode": "es"
+   },
+   {
+    "langCode": "du"
+   },
+   {
+    "langCode": "it"
+   },
+   {
+    "langCode": "pl"
+   },
+   {
+    "langCode": "cn"
+   },
+   {
+    "langCode": "jp"
+   },
+   {
+    "langCode": "ru"
+   }
+  ],
+  "supportAutoInfraRed": false,
+  "supportMicVolume": true,
+  "supportHybridWorkingModel": false,
+  "platform": "T41ZN",
+  "enableAiFilter": false,
+  "supportOsdInfo": true,
+  "supportInfraRed": true,
+  "supportScreen": true,
+  "supportOnlineService": true,
+  "dispDetailVideoResolution": false,
+  "supportcharacterpasswords": false,
+  "supportSpkVolume": true,
+  "supportSidePir": true,
+  "imgResolutions": [
+   {
+    "resolution": 0
+   },
+   {
+    "resolution": 1
+   },
+   {
+    "resolution": 2
+   },
+   {
+    "resolution": 3
+   },
+   {
+    "resolution": 4
+   },
+   {
+    "resolution": 5
+   },
+   {
+    "resolution": 6
+   },
+   {
+    "resolution": 7
+   },
+   {
+    "resolution": 8
+   },
+   {
+    "resolution": 9
+   },
+   {
+    "resolution": 13
+   },
+   {
+    "resolution": 10
+   },
+   {
+    "resolution": 11
+   }
+  ],
+  "supportLockScreen": true,
+  "supportWiFiLED": true
+ },
+ "cmdId": 512,
+ "detectionAreaVertex2X": 0,
+ "detectionAreaVertex2Y": 0,
+ "temperature": 5,
+ "batType": 3,
+ "workTimeStartHour": 0,
+ "spkVol": 90,
+ "cameraName": "0000",
+ "recordMode": 1,
+ "workTimeEndMin": 59,
+ "recordDuration": 30,
+ "recordAudio": 1,
+ "isCharging": false,
+ "infraRedLum": 3,
+ "errorMsg": "Success",
+ "modelName": "E330WHB",
+ "detectionAreaVertex3X": 0,
+ "sdTotalMB": 60888,
+ "subModelName": "WT09",
+ "secureCodeOnOff": 0,
+ "secureCode2": 0,
+ "secureCode3": 0,
+ "detectionAreaVertex3Y": 0,
+ "secureCode0": 0,
+ "timeFormat": 0,
+ "secureCode1": 0,
+ "micVol": 70,
+ "videoResolution": 5
+}

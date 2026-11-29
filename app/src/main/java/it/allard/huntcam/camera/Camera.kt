@@ -71,6 +71,12 @@ interface Camera {
     /** Fires when the camera told something new that [status] would report. */
     val statusChanged: Flow<Unit> get() = emptyFlow()
 
+    /** The camera's settings, empty when it has none. May leave capture mode, call [setMode] when done. */
+    suspend fun settings(): List<Setting> = emptyList()
+
+    /** Change one setting, by its [Setting.key]; true when the camera took it. */
+    suspend fun changeSetting(key: String, value: String): Boolean = false
+
     /** May leave capture mode, call [setMode] afterwards, also when it fails. */
     suspend fun listMedia(): List<MediaFile>
     suspend fun thumbnail(file: MediaFile): ByteArray?

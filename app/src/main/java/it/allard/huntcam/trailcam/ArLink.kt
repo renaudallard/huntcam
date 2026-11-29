@@ -43,7 +43,6 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.io.OutputStream
-import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
@@ -153,9 +152,7 @@ internal object ArLink {
         logins[s] = result
         try {
             // The camera's clock is set from the phone's local time.
-            val c = Calendar.getInstance()
-            val offset = c.get(Calendar.ZONE_OFFSET) + c.get(Calendar.DST_OFFSET)
-            val local = (System.currentTimeMillis() + offset) / 1000
+            val local = localSeconds()
             val json = JSONObject().put("cmdId", CMD_LOGIN).put("usrName", "admin").put("password", pwd)
                 .put("needVideo", 0).put("needAudio", 0).put("utcTime", local).put("supportHeartBeat", true)
             AppLog.i(TAG, "login seq $s to $did, password ${AppLog.secret(pwd)}")

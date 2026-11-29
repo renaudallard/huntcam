@@ -199,6 +199,27 @@ Reply: `cmdRet`.
 1281 (sleep), 1288 (`mode`), 1289, 1290, 1291, 1292. Only used by the
 4G test screen and not needed by a normal client.
 
+### Settings
+
+TrailCam Go builds its settings from the 512 reply: the `capability`
+lists (`imgResolutions`, `videoResolutions`, `languages`) and `support*`
+flags decide what is offered. A change goes out as 513 with only the
+changed field (the work hours as `workTimeStartHour`/`workTimeStartMin`
+and `workTimeEndHour`/`workTimeEndMin`); on some screens TrailCam Go
+sends back the whole 512 reply instead, which carries `utcTime` and
+would set the camera clock back, so HuntCam never does. Notes:
+
+* `osdInfoEnable`, `WiFiLedEnable`, `AppConnectScreenEnable` and
+  `starlightNightVision` arrive as booleans and are written as 0/1.
+* `recordMode` 0 means loop recording on.
+* `recordDuration` is 5 to 59 s, then whole minutes up to 10 (5 when
+  `customName` is `FuKe`, as on the WT09; 3 for `HDKing`).
+* Setting the clock sends only `utcTime`, local seconds.
+* 518 formats (success when `formatRet` is 0), 517 restores the factory
+  settings.
+* 514 changes the login password and 513 `securityCodeOnOff` with
+  `secureCode0..3` sets the camera's screen lock; HuntCam offers neither.
+
 ## Events
 
 Events carry `evtId`:

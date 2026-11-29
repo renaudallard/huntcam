@@ -125,3 +125,24 @@ scaled by the line height into a 16x16 cell and matched to templates
 learnt from 90 WT03S frames by `tools/osd_learn.py`. A reading counts
 only when °C and °F agree. The minus sign never showed in a warm room,
 so its template is drawn by hand and unverified.
+
+## Settings
+
+The camera's app lists a fixed set of settings, chosen by the project id
+(3012 String1): `NH01` (also `RD5009PRO`, `D20`), `RD7000` (also
+`RD7000_V01`) or the default list, which a WT03S (`RD7010PRO_01`) gets.
+It switches to playback mode first (3001 par 2), reads 3014 for the
+current values and 3031 for the image and video size lists and the
+camera name, and switches back on leaving. 3031 must carry an empty
+`str` (`cmd=3031&str=`); without it a WT03S answers status -21. Its menu
+holds only 1002 (sizes 112M to 2M), 2002 (4K P30 to 360 P30) and 9010
+(the name, `WT03`); every other label and value is the app's own.
+
+A value is set with `cmd=N&par=V` (V the option number, or seconds for
+9008, 9002 and 9004, minutes of the day for 9013 to 9016) and status 0
+means done; the name with `cmd=9010&str=NAME`, letters and digits, up to
+12. 3010 par 1 formats the card (1.5 s on a WT03S), 3011 par 1 restores
+the defaults. 9002 and 9003 do not apply in time lapse (9012 = 1), 9004
+only then, 9013 to 9016 only with 9006 on. On chip 565 cameras some
+labels differ and 9012 chooses between motion detection and time lapse.
+No command sets a Wi-Fi password, an access code or the firmware.

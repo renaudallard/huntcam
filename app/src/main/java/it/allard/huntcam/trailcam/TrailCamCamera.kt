@@ -42,6 +42,7 @@ import it.allard.huntcam.camera.FrameSink
 import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
 import it.allard.huntcam.camera.Mp4Writer
+import it.allard.huntcam.camera.Setting
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -222,6 +223,21 @@ class TrailCamCamera(
 
     override suspend fun status(): CameraStatus = deviceStatus(cmd(CMD_GET_INFO))
 
+    override suspend fun settings(): List<Setting> = trailCamSettings(cmd(CMD_GET_INFO))
+
+    /* A refusal comes back as an IOException from the link: report it as false. */
+    override suspend fun changeSetting(key: String, value: String): Boolean = try {
+        when (key) {
+            TC_FORMAT -> cmd(CMD_FORMAT).optInt("formatRet", -1) == 0
+            TC_RESET -> cmd(CMD_RESET).let { true }
+            TC_SYNC -> cmd(CMD_SET_INFO, JSONObject().put("utcTime", localSeconds())).let { true }
+            else -> trailCamChange(key, value)?.let { cmd(CMD_SET_INFO, it); true } ?: false
+        }
+    } catch (e: IOException) {
+        AppLog.w(TAG, "setting $key: ${e.message}")
+        false
+    }
+
     override suspend fun listMedia(): List<MediaFile> {
         val files = LinkedHashMap<String, MediaFile>()
         var page = 0
@@ -362,6 +378,9 @@ class TrailCamCamera(
         const val AP_BOOT_MS = 5_000L
 
         const val CMD_GET_INFO = 512
+        const val CMD_SET_INFO = 513
+        const val CMD_RESET = 517
+        const val CMD_FORMAT = 518
         const val CMD_START_AV = 258
         const val CMD_STOP_AV = 259
         const val CMD_SNAP = 641

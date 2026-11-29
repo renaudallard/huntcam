@@ -30,10 +30,12 @@ package it.allard.huntcam.ui
 import android.text.format.Formatter
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import it.allard.huntcam.R
 import it.allard.huntcam.camera.Brand
 import it.allard.huntcam.camera.CameraStatus
+import it.allard.huntcam.camera.Label
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -79,3 +81,11 @@ fun temperatureText(s: CameraStatus?): String? = s?.temperatureC?.let { stringRe
 private val WHEN: DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
 
 fun whenText(epochMs: Long): String = WHEN.format(Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()))
+
+/** The words of a [Label], from resources or as the camera sent them. */
+@Composable
+fun Label.text(): String = when (this) {
+    is Label.Res -> stringResource(id, *args.toTypedArray())
+    is Label.Plural -> pluralStringResource(id, count, count)
+    is Label.Raw -> text
+}
