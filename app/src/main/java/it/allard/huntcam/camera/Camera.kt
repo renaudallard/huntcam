@@ -71,6 +71,9 @@ interface Camera {
     /** Fires when the camera told something new that [status] would report. */
     val statusChanged: Flow<Unit> get() = emptyFlow()
 
+    /** Warnings the camera raises, like a flat battery. */
+    val alerts: Flow<Alert> get() = emptyFlow()
+
     /** The camera's settings, empty when it has none. May leave capture mode, call [setMode] when done. */
     suspend fun settings(): List<Setting> = emptyList()
 
@@ -105,6 +108,8 @@ fun interface FrameSink {
 }
 
 enum class CaptureMode { PHOTO, VIDEO }
+
+enum class Alert { BATTERY_LOW, POWER_OFF_SOON }
 
 enum class MediaKind { PHOTO, VIDEO }
 

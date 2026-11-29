@@ -99,6 +99,10 @@ internal object ArLink {
     @Volatile
     var onDisconnect: ((Int) -> Unit)? = null
 
+    /** Events the camera sends, as their JSON. */
+    @Volatile
+    var onEvent: ((JSONObject) -> Unit)? = null
+
     private var framesSeen = 0
 
     /** One logged in camera: its PPPP session and the threads reading it. */
@@ -375,9 +379,19 @@ internal object ArLink {
             MSG_PLAYBACK -> playback(l, m)
             MSG_THUMBNAIL -> thumbnailChunk(m)?.let(::onThumbnail)
             MSG_DOWNLOAD -> downloadChunk(m)?.let(::onDownload)
-            MSG_EVENT -> AppLog.i(TAG, "event: ${eventText(m)}")
+            MSG_EVENT -> event(eventText(m))
             else -> AppLog.w(TAG, "unknown message ${msgId(m)}, ${m.size}B")
         }
+    }
+
+    private fun event(text: String) {
+        AppLog.i(TAG, "event: $text")
+        val json = try {
+            JSONObject(text)
+        } catch (_: JSONException) {
+            return
+        }
+        onEvent?.invoke(json)
     }
 
     private fun reply(l: Link, m: ByteArray) {

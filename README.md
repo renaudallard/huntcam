@@ -29,7 +29,8 @@ Early. The protocol code follows what the vendor apps do (see `docs/`).
    several to save or delete at once. Settings lists what the camera's
    own app offers, greying out what the current mode makes pointless;
    formatting the card and restoring defaults ask first. Camera
-   passwords, screen lock codes and firmware updates are left out.
+   passwords, screen lock codes and firmware updates are left out. A
+   low camera battery, or one about to give out, shows as a message.
 5. Leaving the camera screen turns the camera's Wi-Fi off.
 
 Saved files go to `Pictures/HuntCam` and `Movies/HuntCam`.

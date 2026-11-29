@@ -204,4 +204,6 @@
     <string name="err_delete">The camera did not delete the file</string>
     <string name="err_setting">The camera refused the change</string>
     <string name="stop_recording_first">Stop recording first</string>
+    <string name="alert_battery_low">Camera battery low</string>
+    <string name="alert_power_off">The camera will switch off soon: its battery is empty</string>
 </resources>

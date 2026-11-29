@@ -31,6 +31,7 @@ import android.bluetooth.BluetoothDevice
 import android.content.Context
 import androidx.core.content.edit
 import it.allard.huntcam.AppLog
+import it.allard.huntcam.camera.Alert
 import it.allard.huntcam.camera.Camera
 import it.allard.huntcam.camera.CameraInfo
 import it.allard.huntcam.camera.CameraState
@@ -105,6 +106,9 @@ class WildlifeCamera(
 
     private val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     override val statusChanged: Flow<Unit> = changes
+    private val warnings = MutableSharedFlow<Alert>(extraBufferCapacity = 1)
+    override val alerts: Flow<Alert> = warnings
+    private var warnedLow = false
     private var codeAnswer: CompletableDeferred<String>? = null
     private var liveVideo = ""
     private var livePhoto = ""
@@ -417,6 +421,12 @@ class WildlifeCamera(
             AppLog.i(TAG, "battery $battery, solar $solar")
             changes.tryEmit(Unit)
         }
+        // Its app warns at 10 % or less, once.
+        val pct = battery?.first
+        if (pct != null && pct <= LOW_BATTERY && battery?.second != true && solar != true && !warnedLow) {
+            warnedLow = true
+            warnings.tryEmit(Alert.BATTERY_LOW)
+        }
     }
 
     override suspend fun listMedia(): List<MediaFile> {
@@ -462,6 +472,7 @@ class WildlifeCamera(
         const val MODE_VIDEO = 1
         const val MODE_PLAYBACK = 2
         const val PUSH_PORT = 3333
+        const val LOW_BATTERY = 10
         const val PUSH_CONNECT_MS = 5_000
         const val PUSH_END = "</Function>"
         const val PUSH_MAX = 16 * 1024

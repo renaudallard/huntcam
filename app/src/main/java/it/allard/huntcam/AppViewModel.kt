@@ -35,6 +35,7 @@ import android.provider.MediaStore
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import it.allard.huntcam.camera.Alert
 import it.allard.huntcam.camera.Brand
 import it.allard.huntcam.camera.Camera
 import it.allard.huntcam.camera.CameraInfo
@@ -239,6 +240,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _mode.value = it.info.mode
                 remember(found, it.info)
                 refreshStatus()
+                launch {
+                    cam.alerts.collect {
+                        AppLog.i(TAG, "alert $it")
+                        fail(if (it == Alert.BATTERY_LOW) R.string.alert_battery_low else R.string.alert_power_off)
+                    }
+                }
                 cam.statusChanged.collect { refreshStatus() }
             }
         }

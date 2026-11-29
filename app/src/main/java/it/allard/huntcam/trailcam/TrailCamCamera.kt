@@ -31,6 +31,7 @@ import android.bluetooth.BluetoothDevice
 import android.content.Context
 import androidx.core.content.edit
 import it.allard.huntcam.AppLog
+import it.allard.huntcam.camera.Alert
 import it.allard.huntcam.camera.Camera
 import it.allard.huntcam.camera.CameraInfo
 import it.allard.huntcam.camera.CameraState
@@ -48,6 +49,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -99,6 +102,7 @@ class TrailCamCamera(
 
             set(CameraState.Connecting(Step.SYNC))
             ArLink.onDisconnect = { h -> if (h == handle) onLinkLost() }
+            ArLink.onEvent = ::onEvent
             handle = login()
             val info = ArLink.command(handle, JSONObject().put("cmdId", CMD_GET_INFO))
             set(
@@ -122,6 +126,20 @@ class TrailCamCamera(
             AppLog.e(TAG, "connect failed", e)
             close()
             set(CameraState.Failed(e.message ?: e.toString()))
+        }
+    }
+
+    private val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    override val statusChanged: Flow<Unit> = changes
+    private val warnings = MutableSharedFlow<Alert>(extraBufferCapacity = 4)
+    override val alerts: Flow<Alert> = warnings
+
+    /* evtId 2 battery changed, 3 about to power off, 4 battery low. */
+    private fun onEvent(e: JSONObject) {
+        when (e.optInt("evtId")) {
+            EVT_BATTERY -> changes.tryEmit(Unit)
+            EVT_POWER_OFF -> warnings.tryEmit(Alert.POWER_OFF_SOON)
+            EVT_BATTERY_LOW -> warnings.tryEmit(Alert.BATTERY_LOW)
         }
     }
 
@@ -176,6 +194,7 @@ class TrailCamCamera(
     override fun close() {
         ArLink.sink = null
         ArLink.onDisconnect = null
+        ArLink.onEvent = null
         val h = handle
         handle = -1
         if (h >= 0) ArLink.logout(h)
@@ -378,6 +397,9 @@ class TrailCamCamera(
         const val AP_BOOT_MS = 5_000L
 
         const val CMD_GET_INFO = 512
+        const val EVT_BATTERY = 2
+        const val EVT_POWER_OFF = 3
+        const val EVT_BATTERY_LOW = 4
         const val CMD_SET_INFO = 513
         const val CMD_RESET = 517
         const val CMD_FORMAT = 518
