@@ -224,10 +224,12 @@ class WildlifeProtocolTest {
                 MediaFile(
                     "/DCIM/100HUNTI/IMAG0002.MP4", "IMAG0002.MP4", MediaKind.VIDEO, "20.62 MB", at(6, 59, 2),
                     key = "/DCIM/100HUNTI/IMAG0002.MP4@2026/11/28 06:59:02",
+                    folder = "100HUNTI",
                 ),
                 MediaFile(
                     "/DCIM/100HUNTI/IMAG0001.JPG", "IMAG0001.JPG", MediaKind.PHOTO, "396.77 KB", at(6, 58, 40),
                     key = "/DCIM/100HUNTI/IMAG0001.JPG@2026/11/28 06:58:40",
+                    folder = "100HUNTI",
                 ),
             ),
             files,

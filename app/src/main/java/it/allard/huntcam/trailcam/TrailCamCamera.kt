@@ -658,6 +658,7 @@ class TrailCamCamera(
                 time = time,
                 seconds = if (type == 0 || ms <= 0) null else ((ms + 500) / 1000).toInt(),
                 key = "$type/$dir/$num@$t",
+                folder = "%03d".format(Locale.ROOT, dir),
             )
         }
 

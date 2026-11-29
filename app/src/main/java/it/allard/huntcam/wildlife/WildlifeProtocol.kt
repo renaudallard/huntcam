@@ -297,7 +297,10 @@ internal fun parseListing(html: String): List<MediaFile> =
             "mp4" -> MediaKind.VIDEO
             else -> return@mapNotNull null
         }
-        MediaFile(href, name, kind, size.trim(), listingTime(time.trim()), key = "$href@${time.trim()}")
+        MediaFile(
+            href, name, kind, size.trim(), listingTime(time.trim()), key = "$href@${time.trim()}",
+            folder = href.substringBeforeLast('/').substringAfterLast('/').ifEmpty { null },
+        )
     }.toList()
 
 private val LISTING_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss")

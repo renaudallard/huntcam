@@ -276,6 +276,8 @@
     <string name="filter_all">All</string>
     <string name="filter_photos">Photos</string>
     <string name="filter_videos">Videos</string>
+    <string name="by_folder">By folder</string>
+    <string name="unknown_folder">No folder</string>
     <string name="previous">Previous</string>
     <string name="next">Next</string>
     <string name="rename">Rename</string>

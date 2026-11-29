@@ -177,6 +177,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _filter.value = kind
     }
 
+    /** The gallery groups files by folder instead of by day. */
+    private val _byFolder = MutableStateFlow(false)
+    val byFolder: StateFlow<Boolean> = _byFolder.asStateFlow()
+
+    fun setByFolder(on: Boolean) {
+        _byFolder.value = on
+    }
+
+    /** The files as the gallery shows them: filtered, then grouped by day or by folder. */
+    fun shown(all: List<MediaFile>, filter: MediaKind?, byFolder: Boolean): List<MediaFile> {
+        val files = all.filter { filter == null || it.kind == filter }
+        return if (byFolder) files.groupBy { it.folder }.values.flatten() else files
+    }
+
     private val _settings = MutableStateFlow<List<Setting>?>(null)
     val settings: StateFlow<List<Setting>?> = _settings.asStateFlow()
 
@@ -932,7 +946,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Open the file [step] places away in the gallery's order, if there is one. */
     fun viewNext(step: Int) {
-        val list = _media.value?.filter { f -> _filter.value.let { it == null || f.kind == it } } ?: return
+        val list = _media.value?.let { shown(it, _filter.value, _byFolder.value) } ?: return
         val i = list.indexOfFirst { it.id == _preview.value?.file?.id }
         if (i < 0) return
         list.getOrNull(i + step)?.let(::view)

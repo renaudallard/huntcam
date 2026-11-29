@@ -95,7 +95,6 @@ import it.allard.huntcam.camera.CardState
 import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
 import it.allard.huntcam.camera.TimeStyle
-import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -116,9 +115,19 @@ fun GalleryTab(vm: AppViewModel) {
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var confirm by remember { mutableStateOf(false) }
     val all = media.orEmpty()
-    val files = all.filter { filter == null || it.kind == filter }
+    val byFolder by vm.byFolder.collectAsStateWithLifecycle()
+    val files = vm.shown(all, filter, byFolder)
     val chosen = files.filter { it.id in selected }
-    val days = remember(files) { files.groupBy { it.time?.toLocalDate() } }
+    val unknownDate = stringResource(R.string.unknown_date)
+    val unknownFolder = stringResource(R.string.unknown_folder)
+    // Headers and their files, in the order shown.
+    val groups = remember(files, byFolder) {
+        if (byFolder) {
+            files.groupBy { it.folder }.map { (folder, list) -> (folder ?: unknownFolder) to list }
+        } else {
+            files.groupBy { it.time?.toLocalDate() }.map { (day, list) -> (day?.format(DAY) ?: unknownDate) to list }
+        }
+    }
 
     fun stopSelecting() {
         selecting = false
@@ -166,6 +175,9 @@ fun GalleryTab(vm: AppViewModel) {
                     .forEach { (k, label) ->
                         FilterChip(selected = filter == k, onClick = { vm.setFilter(k) }, label = { Text(stringResource(label)) })
                     }
+                if (all.any { it.folder != null }) {
+                    FilterChip(selected = byFolder, onClick = { vm.setByFolder(!byFolder) }, label = { Text(stringResource(R.string.by_folder)) })
+                }
             }
         }
         SavingBar(saving, vm::cancelSave)
@@ -184,8 +196,8 @@ fun GalleryTab(vm: AppViewModel) {
             contentPadding = PaddingValues(start = 4.dp, end = 4.dp, bottom = 12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            days.forEach { (day, list) ->
-                item(key = "day $day", span = { GridItemSpan(maxLineSpan) }) { DayHeader(day, list.size) }
+            groups.forEach { (title, list) ->
+                item(key = "group $title", span = { GridItemSpan(maxLineSpan) }) { GroupHeader(title, list.size) }
                 items(list, key = { it.id }) { f ->
                     Cell(
                         vm = vm,
@@ -221,10 +233,10 @@ fun GalleryTab(vm: AppViewModel) {
 }
 
 @Composable
-private fun DayHeader(day: LocalDate?, count: Int) {
+private fun GroupHeader(title: String, count: Int) {
     Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 16.dp, bottom = 8.dp)) {
         Text(
-            day?.format(DAY) ?: stringResource(R.string.unknown_date),
+            title,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f),
         )

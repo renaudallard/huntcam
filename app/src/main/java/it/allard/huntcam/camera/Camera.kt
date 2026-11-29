@@ -192,6 +192,8 @@ data class MediaFile(
      * a format, and [time] may be corrected after listing.
      */
     val key: String = id,
+    /** The card folder it is in, as the camera names it. */
+    val folder: String? = null,
 )
 
 /** What a camera reports about itself; null is unknown. */

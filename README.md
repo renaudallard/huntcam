@@ -37,7 +37,7 @@ Early. The protocol code follows what the vendor apps do (see `docs/`).
    tap opens one full screen to view or play it (swipe or the arrows for
    the next one), a long press selects
    several to save or delete at once, both with progress and a way to stop;
-   with every file selected, delete can format the card instead. Chips filter photos or videos, and
+   with every file selected, delete can format the card instead. Chips filter photos or videos or group by card folder, and
    files already saved to the phone carry a mark. Settings lists what the camera's
    own app offers, greying out what the current mode makes pointless;
    formatting the card and restoring defaults ask first. On TrailCam Go
