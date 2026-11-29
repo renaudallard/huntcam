@@ -110,8 +110,8 @@ as soon as the socket opens, then again about every 10 s. The camera's app reads
 9019 as: 0..100 and 300..400 a percentage (the second range drawn with
 another battery icon), 101 and 206 charging, 200..205 bars from full to
 empty, 401 a battery icon without a level. HuntCam keeps the socket
-open while connected and refreshes the status shown when either value
-changes.
+open while connected, opens it again when it closes or stays silent for
+30 s, and refreshes the status shown when either value changes.
 HTTP 3019 answers a `Value` (0 on a WT03S at 90 %) that the camera's
 app ignores.
 

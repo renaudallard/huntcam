@@ -154,7 +154,13 @@ class WildlifeCamera(
 
             set(CameraState.Connecting(Step.SYNC))
             set(CameraState.Connected(sync()))
-            pushes = scope.launch(Dispatchers.IO) { listen() }
+            pushes = scope.launch(Dispatchers.IO) {
+                // Opened again when it fails or falls silent, for as long as connected.
+                while (isActive) {
+                    listen()
+                    delay(PUSH_RETRY_MS)
+                }
+            }
             heartbeat = scope.launch {
                 while (isActive) {
                     delay(HEARTBEAT_MS)
@@ -417,6 +423,8 @@ class WildlifeCamera(
         pushSocket = s
         try {
             s.connect(InetSocketAddress(http.host, PUSH_PORT), PUSH_CONNECT_MS)
+            // The camera repeats its battery every 10 s: past this, the link is dead.
+            s.soTimeout = PUSH_SILENCE_MS
             val input = s.getInputStream()
             val buf = ByteArray(1024)
             val pending = StringBuilder()
@@ -505,6 +513,8 @@ class WildlifeCamera(
         const val PUSH_PORT = 3333
         const val LOW_BATTERY = 10
         const val PUSH_CONNECT_MS = 5_000
+        const val PUSH_SILENCE_MS = 30_000
+        const val PUSH_RETRY_MS = 10_000L
         const val PUSH_END = "</Function>"
         const val PUSH_MAX = 16 * 1024
         const val SWITCH_TIMEOUT_MS = 15_000
