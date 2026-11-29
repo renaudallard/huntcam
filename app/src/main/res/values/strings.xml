@@ -76,6 +76,7 @@
         <item quantity="other">%1$d files</item>
     </plurals>
     <string name="no_files">The SD card is empty.</string>
+    <string name="no_files_of_kind">None of these on the SD card.</string>
     <string name="kind_video">Video</string>
     <string name="save">Save</string>
     <string name="delete">Delete</string>

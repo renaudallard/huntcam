@@ -164,7 +164,9 @@ fun GalleryTab(vm: AppViewModel) {
         SavingBar(saving, vm::cancelSave)
         // The listing runs on each visit, over the files shown from the last one.
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
-        if (media != null && files.isEmpty()) Text(stringResource(R.string.no_files), Modifier.padding(16.dp))
+        if (media != null && files.isEmpty()) {
+            Text(stringResource(if (all.isEmpty()) R.string.no_files else R.string.no_files_of_kind), Modifier.padding(16.dp))
+        }
         LazyVerticalGrid(
             columns = GridCells.Fixed(COLUMNS),
             contentPadding = PaddingValues(start = 4.dp, end = 4.dp, bottom = 12.dp),
