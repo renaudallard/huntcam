@@ -57,6 +57,9 @@ internal const val ARLINK_HEADER = 20
 /** The largest payload accepted: a 4 MB frame and its header. */
 internal const val ARLINK_MAX_DATA = 0x412800
 
+/* A photo comes in one download message: the vendor reader takes up to 7 MiB. */
+internal const val ARLINK_MAX_DOWNLOAD = 0x700000
+
 private val MAGIC = "ARTEMIS".toByteArray(Charsets.US_ASCII)
 private val KEY = SecretKeySpec("xs38nul7cqf7m1va".toByteArray(Charsets.US_ASCII), "AES")
 private val ZERO_IV = IvParameterSpec(ByteArray(16))
@@ -243,7 +246,8 @@ internal class ArLinkReader(private val input: InputStream) {
         while (true) {
             if (header.copyOf(MAGIC.size).contentEquals(MAGIC)) {
                 val len = le32(header, 16)
-                if (len in 0..ARLINK_MAX_DATA) {
+                val max = if (msgId(header) == MSG_DOWNLOAD) ARLINK_MAX_DOWNLOAD else ARLINK_MAX_DATA
+                if (len in 0..max) {
                     val m = header.copyOf(ARLINK_HEADER + len)
                     readFully(m, ARLINK_HEADER, len)
                     return m

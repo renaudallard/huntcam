@@ -147,6 +147,17 @@ class ArLinkWireTest {
     }
 
     @Test
+    fun readerTakesLargePhotos() {
+        val photo = arlinkMessage(MSG_DOWNLOAD, 9, ByteArray(5 * 1024 * 1024))
+        val frame = arlinkMessage(MSG_PLAYBACK, 10, ByteArray(5 * 1024 * 1024))
+        val last = arlinkMessage(MSG_EVENT, 11, ByteArray(0))
+        val r = ArLinkReader(ByteArrayInputStream(photo + frame + last))
+        assertEquals(9, msgSeq(r.next()))
+        // Too large for a frame: skipped up to the next message.
+        assertEquals(11, msgSeq(r.next()))
+    }
+
+    @Test
     fun codecSniffer() {
         val sps264 = hex("00000001 6742001f 00000001 68ce3c80 00000001 65888400")
         val vps265 = hex("00000001 40010c01 00000001 42010101 00000001 4401c172 00000001 26018000")
