@@ -418,9 +418,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun picture(cam: SavedCamera) = store.picture(cam.address)
 
+    /* One write at a time, in order: they share a temporary file and the last list must win. */
+    private val storeWriter = Dispatchers.IO.limitedParallelism(1)
+
     private fun storeSaved(list: List<SavedCamera>) {
         _saved.value = list
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(storeWriter) {
             try {
                 store.save(list)
             } catch (e: IOException) {
