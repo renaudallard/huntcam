@@ -77,6 +77,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.allard.huntcam.AppViewModel
 import it.allard.huntcam.R
 import it.allard.huntcam.camera.Camera
+import it.allard.huntcam.camera.CaptureMode
 import kotlinx.coroutines.delay
 
 /** Live view with TrailCam Go's round actions and a status card under it. */
@@ -134,6 +135,7 @@ private fun Player(vm: AppViewModel, cam: Camera, modifier: Modifier) {
     val busy by vm.busy.collectAsStateWithLifecycle()
     val mode by vm.mode.collectAsStateWithLifecycle()
     val since by vm.recordingSince.collectAsStateWithLifecycle()
+    val resolutions by vm.resolutions.collectAsStateWithLifecycle()
     Box(modifier.background(Player), contentAlignment = Alignment.Center) {
         if (busy) {
             CircularProgressIndicator(color = Color.White)
@@ -142,6 +144,16 @@ private fun Player(vm: AppViewModel, cam: Camera, modifier: Modifier) {
             if (url != null) LiveVideo(url, Modifier.fillMaxSize(), vm::liveBottom) else FrameVideo(cam, Modifier.fillMaxSize(), vm::setFrameGrabber)
         }
         since?.let { RecBadge(it, Modifier.align(Alignment.TopStart).padding(12.dp)) }
+        resolutions[mode]?.let {
+            val kind = stringResource(if (mode == CaptureMode.PHOTO) R.string.set_photo else R.string.set_video)
+            Text(
+                "$kind · $it",
+                color = Color.White,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
+                    .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+        }
     }
 }
 

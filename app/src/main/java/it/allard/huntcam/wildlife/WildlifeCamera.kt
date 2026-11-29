@@ -353,10 +353,25 @@ class WildlifeCamera(
      */
     override suspend fun settings(): List<Setting> {
         if (cameraMode != MODE_PLAYBACK && !switchTo(MODE_PLAYBACK)) throw IOException("camera refused settings mode")
+        val (values, menus) = readSettings()
+        return wildlifeSettings(project, chip, values, menus)
+    }
+
+    /* 3014 and 3031 also answer in capture mode, where live view shows the sizes. */
+    override suspend fun resolutions(): Map<CaptureMode, String> {
+        val (values, menus) = readSettings()
+        fun label(cmd: String) = menus[cmd]?.firstOrNull { it.first == values[cmd]?.toString() }?.second
+        return buildMap {
+            label("1002")?.let { put(CaptureMode.PHOTO, it) }
+            label("2002")?.let { put(CaptureMode.VIDEO, it) }
+        }
+    }
+
+    /** Current values (3014) and the camera's option lists (3031). */
+    private suspend fun readSettings(): Pair<Map<String, Int>, Map<String, List<Pair<String, String>>>> {
         // Without an empty str the camera answers 3031 with -21, its app always sends one.
         val menus = settingsMenus(http.command("3031", str = ""))
-        val values = cmdStatuses(http.command("3014"))
-        return wildlifeSettings(project, chip, values, menus)
+        return cmdStatuses(http.command("3014")) to menus
     }
 
     override suspend fun changeSetting(key: String, value: String): Boolean = when (key) {

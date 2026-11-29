@@ -93,6 +93,9 @@ interface Camera {
     /** Warnings the camera raises, like a flat battery. */
     val alerts: Flow<Alert> get() = emptyFlow()
 
+    /** What each mode shoots at, as the camera words it (like "4K P30"), when it says. */
+    suspend fun resolutions(): Map<CaptureMode, String> = emptyMap()
+
     /** The camera's settings, empty when it has none. May leave capture mode, call [setMode] when done. */
     suspend fun settings(): List<Setting> = emptyList()
 

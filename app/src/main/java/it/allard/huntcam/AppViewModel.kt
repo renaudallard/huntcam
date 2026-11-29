@@ -122,6 +122,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _media = MutableStateFlow<List<MediaFile>?>(null)
     val media: StateFlow<List<MediaFile>?> = _media.asStateFlow()
 
+    private val _resolutions = MutableStateFlow<Map<CaptureMode, String>>(emptyMap())
+    val resolutions: StateFlow<Map<CaptureMode, String>> = _resolutions.asStateFlow()
+
+    private suspend fun readResolutions(cam: Camera) {
+        try {
+            _resolutions.value = cam.resolutions()
+        } catch (e: IOException) {
+            AppLog.w(TAG, "resolutions", e)
+        }
+    }
+
     private val _sound = MutableStateFlow(false)
     val sound: StateFlow<Boolean> = _sound.asStateFlow()
 
@@ -271,6 +282,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _savedIds.value = savedFiles.getStringSet(found.device.address, null).orEmpty().toSet()
         _settings.value = null
         _sound.value = false
+        _resolutions.value = emptyMap()
         _status.value = null
         printedTemperature = null
         closeView()
@@ -282,6 +294,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _mode.value = it.info.mode
                 remember(found, it.info)
                 refreshStatus()
+                exclusive { readResolutions(cam) }
                 reconnects = 0
                 // A camera whose link drops is joined again by itself, twice at most in a row.
                 launch {
@@ -552,6 +565,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         AppLog.i(TAG, "setting $key = $value")
         if (!cam.changeSetting(key, value)) fail(R.string.err_setting)
         _settings.value = cam.settings()
+        readResolutions(cam)
         refreshStatus()
     }
 
