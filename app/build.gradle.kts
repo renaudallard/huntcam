@@ -11,8 +11,8 @@ android {
         applicationId = "it.allard.huntcam"
         minSdk = 31
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.0.5"
+        versionCode = 6
+        versionName = "0.0.6"
 
         // The cameras' own apps only ship arm64 code, and the TrailCam
         // native library this app will load later exists for arm64 only.
