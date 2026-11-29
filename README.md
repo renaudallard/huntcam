@@ -34,7 +34,10 @@ Early. The protocol code follows what the vendor apps do (see `docs/`).
    formatting the card and restoring defaults ask first. Camera
    passwords, screen lock codes and firmware updates are left out. A
    low camera battery, or one about to give out, shows as a message.
-5. Leaving the camera screen turns the camera's Wi-Fi off.
+5. Leaving the camera screen, after a confirmation, turns the camera's
+   Wi-Fi off. A link that drops is joined again by itself; when the
+   phone cannot join a camera's Wi-Fi, the failure screen gives its name
+   and password to join it by hand.
 
 Saved files go to `Pictures/HuntCam` and `Movies/HuntCam`.
 

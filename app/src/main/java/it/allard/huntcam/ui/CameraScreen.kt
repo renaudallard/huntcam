@@ -68,6 +68,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -124,7 +125,23 @@ fun CameraScreen(vm: AppViewModel, cam: Camera, snackbar: SnackbarHostState) {
         view.keepScreenOn = true
         onDispose { view.keepScreenOn = false }
     }
-    BackHandler { if (full) full = false else vm.leave() }
+    // Leaving turns a camera's Wi-Fi off: ask first, as the cameras' apps do.
+    var leaving by remember { mutableStateOf(false) }
+    BackHandler { if (full) full = false else leaving = true }
+    if (leaving) {
+        AlertDialog(
+            onDismissRequest = { leaving = false },
+            title = { Text(stringResource(R.string.leave_title, title)) },
+            text = { Text(stringResource(R.string.leave_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    leaving = false
+                    vm.leave()
+                }) { Text(stringResource(R.string.disconnect)) }
+            },
+            dismissButton = { TextButton(onClick = { leaving = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     if (full) {
         Box(Modifier.fillMaxSize()) {
             FullScreenLive(vm, cam) { full = false }
@@ -135,7 +152,7 @@ fun CameraScreen(vm: AppViewModel, cam: Camera, snackbar: SnackbarHostState) {
     val preview by vm.preview.collectAsStateWithLifecycle()
     Box {
         // Only one of them shows the snackbar.
-        Tabs(vm, cam, title, s.info, tab, { tab = it }, snackbar.takeIf { preview == null }) { full = true }
+        Tabs(vm, cam, title, s.info, tab, { tab = it }, snackbar.takeIf { preview == null }, { leaving = true }) { full = true }
         // Over the tabs rather than instead, so the gallery keeps its place.
         preview?.let { Viewer(vm, it, snackbar) }
     }
@@ -151,6 +168,7 @@ private fun Tabs(
     tab: Tab,
     onTab: (Tab) -> Unit,
     snackbar: SnackbarHostState?,
+    onLeave: () -> Unit,
     onFullScreen: () -> Unit,
 ) {
     Scaffold(
@@ -160,7 +178,7 @@ private fun Tabs(
             CenterAlignedTopAppBar(
                 title = { Text(title, fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
-                    IconButton(onClick = vm::leave) {
+                    IconButton(onClick = onLeave) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.disconnect))
                     }
                 },

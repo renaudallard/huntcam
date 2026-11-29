@@ -215,6 +215,8 @@
     <string name="warn_vpn">A VPN is on, it may keep the camera unreachable</string>
     <string name="stop_recording_first">Stop recording first</string>
     <string name="try_again">Try again</string>
+    <string name="leave_title">Disconnect from %1$s?</string>
+    <string name="leave_body">Live view and transfers stop, and the camera goes back to watching.</string>
     <string name="join_by_hand">Or join the camera\'s Wi-Fi in Android\'s settings, then try again:</string>
     <string name="wifi_network">Network</string>
     <string name="wifi_password">Password</string>
