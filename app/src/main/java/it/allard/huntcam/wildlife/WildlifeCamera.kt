@@ -115,6 +115,8 @@ class WildlifeCamera(
     override val alerts: Flow<Alert> = warnings
     private val recording = MutableSharedFlow<RecordingEvent>(extraBufferCapacity = 8)
     override val recordingEvents: Flow<RecordingEvent> = recording
+    private val counter = MutableSharedFlow<Int>(replay = 1, extraBufferCapacity = 1)
+    override val photoCounter: Flow<Int> = counter
     private var warnedLow = false
     private var codeAnswer: CompletableDeferred<String>? = null
     private var liveVideo = ""
@@ -476,6 +478,8 @@ class WildlifeCamera(
             -7 -> recording.tryEmit(RecordingEvent.Stopped(cardFull = true))
         }
         values["2020"]?.takeIf { it >= 0 }?.let { recording.tryEmit(RecordingEvent.Running(it)) }
+        // 1013: the number the camera's app prints in photo mode; whether shots or room left, it does not say.
+        values["1013"]?.takeIf { it >= 0 }?.let { counter.tryEmit(it) }
         if ((battery to solar) != before) {
             AppLog.i(TAG, "battery $battery, solar $solar")
             changes.tryEmit(Unit)

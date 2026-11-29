@@ -337,6 +337,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _settings.value = null
         _sound.value = false
         _night.value = false
+        _photoCount.value = null
         _resolutions.value = emptyMap()
         _status.value = null
         printedTemperature = null
@@ -362,6 +363,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 launch {
                     cam.recordingEvents.collect(::recordingEvent)
+                }
+                launch {
+                    cam.photoCounter.collect { _photoCount.value = it }
                 }
                 launch {
                     cam.alerts.collect {
@@ -616,6 +620,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Night view: Wildlife cameras light their IR only while they record,
      * so record for as long as it lasts, then delete the clips it left.
      */
+    private val _photoCount = MutableStateFlow<Int?>(null)
+    val photoCount: StateFlow<Int?> = _photoCount.asStateFlow()
+
     private val _night = MutableStateFlow(false)
     val night: StateFlow<Boolean> = _night.asStateFlow()
     private var nightBefore: Set<String> = emptySet()

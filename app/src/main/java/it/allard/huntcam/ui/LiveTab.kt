@@ -176,6 +176,20 @@ private fun Player(vm: AppViewModel, cam: Camera, modifier: Modifier) {
             if (url != null) LiveVideo(url, Modifier.fillMaxSize(), vm::liveBottom) else FrameVideo(cam, Modifier.fillMaxSize(), vm::setFrameGrabber)
         }
         since?.let { RecBadge(it, Modifier.align(Alignment.TopStart).padding(12.dp)) }
+        val count by vm.photoCount.collectAsStateWithLifecycle()
+        if (since == null && mode == CaptureMode.PHOTO) {
+            count?.let {
+                Row(
+                    Modifier.align(Alignment.TopStart).padding(12.dp).clip(RoundedCornerShape(12.dp))
+                        .background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(painterResource(R.drawable.ic_snap), contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(it.toString(), color = Color.White, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
         resolutions[mode]?.let {
             val kind = stringResource(if (mode == CaptureMode.PHOTO) R.string.set_photo else R.string.set_video)
             Text(

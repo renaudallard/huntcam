@@ -97,6 +97,9 @@ interface Camera {
     /** What the camera says of its own recording, which it may start or stop by itself. */
     val recordingEvents: Flow<RecordingEvent> get() = emptyFlow()
 
+    /** The number a camera shows in photo mode, as its app shows it on live view. */
+    val photoCounter: Flow<Int> get() = emptyFlow()
+
     /** What each mode shoots at, as the camera words it (like "4K P30"), when it says. */
     suspend fun resolutions(): Map<CaptureMode, String> = emptyMap()
 

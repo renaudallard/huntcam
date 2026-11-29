@@ -115,6 +115,9 @@ open while connected, opens it again when it closes or stays silent for
 also follows 3020 (8 recording started, 9 stopped, -7 stopped because the
 card is full) and 2020 (seconds recorded so far), so its Record button and
 timer match the camera, which stops by itself at the set video length.
+1013 is a number the camera's app prints on live view in photo mode,
+without saying whether it counts shots or the room left; HuntCam shows
+it the same way.
 HTTP 3019 answers a `Value` (0 on a WT03S at 90 %) that the camera's
 app ignores.
 
