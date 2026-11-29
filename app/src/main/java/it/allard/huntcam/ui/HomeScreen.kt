@@ -182,12 +182,12 @@ fun HomeScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit, onAdd: (
                     value = text,
                     onValueChange = { if (it.text.length <= MAX_ALIAS) text = it },
                     singleLine = true,
-                    supportingText = { Text(stringResource(R.string.rename_hint, cam.name)) },
+                    supportingText = { Text(stringResource(R.string.rename_hint, cam.shownName)) },
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
-                    vm.rename(cam, if (text.text.trim() == cam.name) "" else text.text)
+                    vm.rename(cam, if (text.text.trim() == cam.shownName) "" else text.text)
                     renaming = null
                 }) { Text(stringResource(R.string.ok)) }
             },

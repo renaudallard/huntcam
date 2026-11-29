@@ -29,6 +29,7 @@ package it.allard.huntcam
 
 import android.content.Context
 import it.allard.huntcam.camera.Brand
+import it.allard.huntcam.camera.shownName
 import it.allard.huntcam.camera.CameraStatus
 import org.json.JSONArray
 import org.json.JSONException
@@ -49,7 +50,8 @@ data class SavedCamera(
     /** A name the user gave it, kept on the phone only. */
     val alias: String = "",
 ) {
-    val title: String get() = alias.ifEmpty { name }
+    val shownName: String get() = shownName(brand, name)
+    val title: String get() = alias.ifEmpty { shownName }
 }
 
 /** The remembered cameras: a JSON file, plus a card picture per camera. */

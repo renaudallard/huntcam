@@ -47,7 +47,9 @@ class SavedCamerasTest {
         )
         assertEquals(cams, fromJson(toJson(cams)))
         assertEquals("Garden", cams[2].title)
-        assertEquals("HTC-240AA28F", cams[1].title)
+        // As the camera screen and the Wildlife app show it.
+        assertEquals("240AA28F", cams[1].title)
+        assertEquals("TC100_66E4", cams[0].title)
     }
 
     @Test

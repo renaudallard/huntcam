@@ -49,6 +49,10 @@ import java.io.IOException
 
 enum class Brand { WILDLIFE, TRAILCAM }
 
+/** What a camera is called on screen, as its own app does, from its advertised [name]. */
+fun shownName(brand: Brand, name: String): String =
+    if (brand == Brand.WILDLIFE) Wildlife.displayName(name) else name
+
 /** A camera heard over BLE. */
 data class FoundCamera(
     val device: BluetoothDevice,
@@ -56,6 +60,8 @@ data class FoundCamera(
     val brand: Brand,
     val rssi: Int,
 ) {
+    val shownName: String get() = shownName(brand, name)
+
     fun open(context: Context, scope: CoroutineScope): Camera = when (brand) {
         Brand.WILDLIFE -> WildlifeCamera(context, device, name, scope)
         Brand.TRAILCAM -> TrailCamCamera(context, device, name, scope)

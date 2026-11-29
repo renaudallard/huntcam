@@ -132,7 +132,7 @@ fun AddScreen(vm: AppViewModel, onBack: () -> Unit) {
                             )
                             Spacer(Modifier.width(16.dp))
                             Column {
-                                Text(cam.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text(cam.shownName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Text(
                                     brandName(cam.brand) + "  ·  " + stringResource(R.string.signal, cam.rssi),
                                     style = MaterialTheme.typography.bodySmall,
