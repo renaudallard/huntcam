@@ -31,8 +31,12 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,17 +63,28 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -80,6 +95,7 @@ import it.allard.huntcam.R
 import it.allard.huntcam.camera.Camera
 import it.allard.huntcam.camera.CaptureMode
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 /** Live view with TrailCam Go's round actions and a status card under it. */
 @Composable
@@ -162,18 +178,48 @@ fun LiveTab(vm: AppViewModel, cam: Camera, onFullScreen: () -> Unit) {
 }
 
 /** The video, its REC badge, or a spinner while a command holds the stream. */
+// canPan leaves drags at normal size to the screen's scrolling; it is still marked experimental.
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Player(vm: AppViewModel, cam: Camera, modifier: Modifier) {
     val busy by vm.busy.collectAsStateWithLifecycle()
     val mode by vm.mode.collectAsStateWithLifecycle()
     val since by vm.recordingSince.collectAsStateWithLifecycle()
     val resolutions by vm.resolutions.collectAsStateWithLifecycle()
-    Box(modifier.background(Player), contentAlignment = Alignment.Center) {
+    // Pinch to zoom, drag to pan, a double tap back to the whole picture.
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    var box by remember { mutableStateOf(IntSize.Zero) }
+    val zoom = rememberTransformableState { z, pan, _ ->
+        scale = (scale * z).coerceIn(1f, MAX_LIVE_ZOOM)
+        val mx = box.width * (scale - 1) / 2
+        val my = box.height * (scale - 1) / 2
+        val o = offset + pan
+        offset = Offset(o.x.coerceIn(-mx, mx), o.y.coerceIn(-my, my))
+    }
+    Box(
+        modifier.background(Player).clipToBounds().onSizeChanged { box = it }
+            .pointerInput(Unit) {
+                detectTapGestures(onDoubleTap = {
+                    scale = 1f
+                    offset = Offset.Zero
+                })
+            }
+            .transformable(zoom, canPan = { scale > 1f }),
+        contentAlignment = Alignment.Center,
+    ) {
         if (busy) {
             CircularProgressIndicator(color = Color.White)
         } else {
             val url = cam.liveUrl(mode)
-            if (url != null) LiveVideo(url, Modifier.fillMaxSize(), vm::liveBottom) else FrameVideo(cam, Modifier.fillMaxSize(), vm::setFrameGrabber)
+            // The view itself grows: a SurfaceView ignores drawing transforms.
+            val video = Modifier.fillMaxSize().zoomed(scale, offset)
+            // Text is read from the picture at its usual size only.
+            if (url != null) {
+                LiveVideo(url, video, if (scale == 1f) vm::liveBottom else null)
+            } else {
+                FrameVideo(cam, video, vm::setFrameGrabber)
+            }
         }
         since?.let { RecBadge(it, Modifier.align(Alignment.TopStart).padding(12.dp)) }
         val count by vm.photoCount.collectAsStateWithLifecycle()
@@ -202,6 +248,18 @@ private fun Player(vm: AppViewModel, cam: Camera, modifier: Modifier) {
         }
     }
 }
+
+/* Lay the child out [scale] times the size it is given, centred, moved by [offset], within the same box. */
+private fun Modifier.zoomed(scale: Float, offset: Offset) = layout { measurable, c ->
+    val w = (c.maxWidth * scale).roundToInt()
+    val h = (c.maxHeight * scale).roundToInt()
+    val p = measurable.measure(Constraints.fixed(w, h))
+    layout(c.maxWidth, c.maxHeight) {
+        p.place((c.maxWidth - w) / 2 + offset.x.roundToInt(), (c.maxHeight - h) / 2 + offset.y.roundToInt())
+    }
+}
+
+private const val MAX_LIVE_ZOOM = 4f
 
 @Composable
 private fun RecBadge(since: Long, modifier: Modifier) {
