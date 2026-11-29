@@ -60,6 +60,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
@@ -315,10 +317,16 @@ class TrailCamCamera(
         audio()
     }
 
-    /* The camera sends sound after 260, wanted to hear it or to record it. */
-    private suspend fun audio() {
+    private val audioLock = Mutex()
+
+    /*
+     * The camera sends sound after 260, wanted to hear it or to record it.
+     * One at a time: a call deciding while another's command is on its way
+     * would go by a state about to change.
+     */
+    private suspend fun audio() = audioLock.withLock {
         val want = sound || ArLink.recorder != null
-        if (want == audioOn || handle < 0) return
+        if (want == audioOn || handle < 0) return@withLock
         try {
             cmd(if (want) CMD_START_AUDIO else CMD_STOP_AUDIO)
             audioOn = want
