@@ -249,13 +249,19 @@ class WildlifeCamera(
         if (code == null) return
         val key = device.address
         if (code.equals(codes.getString(key, null), ignoreCase = true)) return
-        val answer = CompletableDeferred<String>()
-        codeAnswer = answer
-        set(CameraState.NeedCode())
-        val typed = answer.await()
-        codeAnswer = null
-        if (!typed.equals(code, ignoreCase = true)) throw IOException("wrong access code")
-        codes.edit { putString(key, typed) }
+        // Asked again after a wrong one, as its app does, until right or cancelled.
+        var wrong = false
+        while (true) {
+            val answer = CompletableDeferred<String>()
+            codeAnswer = answer
+            set(CameraState.NeedCode(wrong = wrong))
+            val typed = answer.await()
+            codeAnswer = null
+            if (typed.equals(code, ignoreCase = true)) break
+            AppLog.w(TAG, "wrong access code")
+            wrong = true
+        }
+        codes.edit { putString(key, code) }
     }
 
     override fun submitCode(code: String) {

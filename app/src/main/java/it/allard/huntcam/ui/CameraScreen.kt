@@ -243,7 +243,7 @@ private fun ConnectView(vm: AppViewModel, title: String, state: CameraState) {
             }
         }
     }
-    if (state is CameraState.NeedCode) CodeDialog(state.password, onCode = vm::submitCode, onCancel = vm::leave)
+    if (state is CameraState.NeedCode) CodeDialog(state.password, state.wrong, onCode = vm::submitCode, onCancel = vm::leave)
 }
 
 private fun stepText(state: CameraState): Int = when ((state as? CameraState.Connecting)?.step) {
@@ -255,8 +255,9 @@ private fun stepText(state: CameraState): Int = when ((state as? CameraState.Con
 }
 
 @Composable
-private fun CodeDialog(password: Boolean, onCode: (String) -> Unit, onCancel: () -> Unit) {
-    var code by rememberSaveable { mutableStateOf("") }
+private fun CodeDialog(password: Boolean, wrong: Boolean, onCode: (String) -> Unit, onCancel: () -> Unit) {
+    // A fresh field for each attempt.
+    var code by rememberSaveable(wrong) { mutableStateOf("") }
     // TrailCam passwords are free text, up to 63 bytes; Wildlife codes are 4 digits.
     val max = if (password) 63 else 4
     AlertDialog(
@@ -268,6 +269,12 @@ private fun CodeDialog(password: Boolean, onCode: (String) -> Unit, onCancel: ()
                 onValueChange = { v -> if (v.length <= max && (password || v.all(Char::isDigit))) code = v },
                 label = { Text(stringResource(if (password) R.string.password_label else R.string.code_label)) },
                 singleLine = true,
+                isError = wrong,
+                supportingText = if (wrong) {
+                    { Text(stringResource(if (password) R.string.wrong_password else R.string.wrong_code)) }
+                } else {
+                    null
+                },
                 visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = if (password) KeyboardType.Password else KeyboardType.NumberPassword,

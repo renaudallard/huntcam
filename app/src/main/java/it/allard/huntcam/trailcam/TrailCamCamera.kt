@@ -161,6 +161,7 @@ class TrailCamCamera(
     private suspend fun login(): Int {
         val key = device.address
         var password = passwords.getString(key, null) ?: PASSWORD
+        var asked = false
         while (true) {
             try {
                 val h = ArLink.login(LAN_UID, password, LOGIN_TIMEOUT_S)
@@ -170,7 +171,8 @@ class TrailCamCamera(
                 AppLog.w(TAG, "camera refused the password, asking")
                 val answer = CompletableDeferred<String>()
                 passwordAnswer = answer
-                set(CameraState.NeedCode(password = true))
+                set(CameraState.NeedCode(password = true, wrong = asked))
+                asked = true
                 password = answer.await()
                 passwordAnswer = null
                 set(CameraState.Connecting(Step.SYNC))

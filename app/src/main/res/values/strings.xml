@@ -44,6 +44,8 @@
     <string name="code_label">4 digits</string>
     <string name="password_title">Camera password</string>
     <string name="password_label">As set in TrailCam Go</string>
+    <string name="wrong_code">Wrong code, try again</string>
+    <string name="wrong_password">Wrong password, try again</string>
 
     <!-- Camera -->
     <string name="disconnect">Disconnect</string>
