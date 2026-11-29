@@ -292,12 +292,16 @@ private fun ConnectView(vm: AppViewModel, title: String, state: CameraState) {
     if (state is CameraState.NeedCode) CodeDialog(state.password, state.wrong, onCode = vm::submitCode, onCancel = vm::leave)
 }
 
-private fun stepText(state: CameraState): Int = when ((state as? CameraState.Connecting)?.step) {
-    CameraState.Step.BLUETOOTH -> R.string.step_bluetooth
-    CameraState.Step.WAKING -> R.string.step_waking
-    CameraState.Step.WIFI -> R.string.step_wifi
-    CameraState.Step.SYNC -> R.string.step_sync
-    null -> R.string.step_code
+private fun stepText(state: CameraState): Int = when (state) {
+    is CameraState.NeedCode -> if (state.password) R.string.step_password else R.string.step_code
+    is CameraState.Connecting -> when (state.step) {
+        CameraState.Step.BLUETOOTH -> R.string.step_bluetooth
+        CameraState.Step.WAKING -> R.string.step_waking
+        CameraState.Step.WIFI -> R.string.step_wifi
+        CameraState.Step.SYNC -> R.string.step_sync
+    }
+    // Idle: the camera is about to start with Bluetooth.
+    else -> R.string.step_bluetooth
 }
 
 @Composable

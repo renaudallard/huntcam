@@ -39,6 +39,7 @@
     <string name="step_wifi">Joining the camera Wi-Fi…</string>
     <string name="step_sync">Setting the camera clock…</string>
     <string name="step_code">Waiting for the access code…</string>
+    <string name="step_password">Waiting for the camera password…</string>
     <string name="connect_failed">Could not connect: %1$s</string>
     <string name="code_title">Camera access code</string>
     <string name="code_label">4 digits</string>
