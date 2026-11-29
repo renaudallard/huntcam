@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sound off: a speaker and a cross. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M3,9H7L12,4V20L7,15H3ZM15,9.4L16.4,8L18,9.6L19.6,8L21,9.4L19.4,11L21,12.6L19.6,14L18,12.4L16.4,14L15,12.6L16.6,11Z" />
+</vector>

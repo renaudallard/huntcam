@@ -44,7 +44,8 @@ needed; `docs/arlink-protocol.md` describes it. HuntCam logs in with the
 default password, admin; if it was changed in TrailCam Go, HuntCam asks
 for it once and remembers it for that camera. As in TrailCam Go, snap
 and record keep what live view shows: the picture goes to
-`Pictures/HuntCam`, the live stream to `Movies/HuntCam`.
+`Pictures/HuntCam`, the live stream to `Movies/HuntCam`. A Sound
+button plays the camera's live sound.
 
 ## Logs
 

@@ -63,6 +63,12 @@ interface Camera {
     /** Finish the recording; false when nothing usable was recorded. */
     fun stopPhoneRecording(): Boolean = false
 
+    /** The camera can send the sound of its live view, see [setLiveSound]. */
+    val hasLiveSound: Boolean get() = false
+
+    /** Play the camera's live sound, or stop it. */
+    suspend fun setLiveSound(on: Boolean) {}
+
     suspend fun setMode(mode: CaptureMode): Boolean
     suspend fun takePhoto(): Boolean
     suspend fun setRecording(on: Boolean): Boolean

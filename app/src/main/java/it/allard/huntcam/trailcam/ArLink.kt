@@ -29,6 +29,7 @@
 package it.allard.huntcam.trailcam
 
 import it.allard.huntcam.AppLog
+import it.allard.huntcam.camera.AacPlayer
 import it.allard.huntcam.camera.FrameSink
 import it.allard.huntcam.camera.Mp4Writer
 import it.allard.huntcam.camera.VideoFrame
@@ -100,6 +101,10 @@ internal object ArLink {
     /** Gets the live frames too while recording on the phone. */
     @Volatile
     var recorder: Mp4Writer? = null
+
+    /** Plays the live sound while it is on. */
+    @Volatile
+    var player: AacPlayer? = null
 
     @Volatile
     var onDisconnect: ((Int) -> Unit)? = null
@@ -446,9 +451,11 @@ internal object ArLink {
             l.needKey = false
         }
         val rec = recorder
-        if (rec != null && f.audioLen > 0) {
+        if (f.audioLen > 0) {
             val at = AvFrame.AV_DATA + f.videoLen
-            rec.audio(m.copyOfRange(at, at + f.audioLen), f.audioLen, f.timestamp / 1000)
+            val audio = m.copyOfRange(at, at + f.audioLen)
+            rec?.audio(audio, audio.size, f.timestamp / 1000)
+            player?.play(audio, audio.size)
         }
         if (f.videoLen == 0) return
         val video = m.copyOfRange(AvFrame.AV_DATA, AvFrame.AV_DATA + f.videoLen)

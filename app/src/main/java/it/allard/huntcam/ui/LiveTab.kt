@@ -85,6 +85,7 @@ fun LiveTab(vm: AppViewModel, cam: Camera, onFullScreen: () -> Unit) {
     val busy by vm.busy.collectAsStateWithLifecycle()
     val recording by vm.recording.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
+    val sound by vm.sound.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Player(vm, cam, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
         Row(
@@ -99,6 +100,15 @@ fun LiveTab(vm: AppViewModel, cam: Camera, onFullScreen: () -> Unit) {
                 onClick = vm::toggleRecord,
             )
             Action(R.drawable.ic_snap, stringResource(R.string.snap), enabled = !busy && !recording, onClick = vm::snap)
+            if (cam.hasLiveSound) {
+                Action(
+                    if (sound) R.drawable.ic_sound else R.drawable.ic_sound_off,
+                    stringResource(if (sound) R.string.sound_on else R.string.sound_off),
+                    enabled = !busy,
+                    active = sound,
+                    onClick = vm::toggleSound,
+                )
+            }
             Action(R.drawable.ic_fullscreen, stringResource(R.string.full_screen), onClick = onFullScreen)
         }
         Card(

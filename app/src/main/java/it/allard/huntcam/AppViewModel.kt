@@ -120,6 +120,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _media = MutableStateFlow<List<MediaFile>?>(null)
     val media: StateFlow<List<MediaFile>?> = _media.asStateFlow()
 
+    private val _sound = MutableStateFlow(false)
+    val sound: StateFlow<Boolean> = _sound.asStateFlow()
+
     private val _settings = MutableStateFlow<List<Setting>?>(null)
     val settings: StateFlow<List<Setting>?> = _settings.asStateFlow()
 
@@ -242,6 +245,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _recordingSince.value = null
         _media.value = null
         _settings.value = null
+        _sound.value = false
         _status.value = null
         printedTemperature = null
         closeView()
@@ -424,6 +428,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 fail(R.string.err_record)
             }
+        }
+    }
+
+    /** Hear the camera's live sound, or stop. */
+    fun toggleSound() {
+        val on = !_sound.value
+        command {
+            it.setLiveSound(on)
+            _sound.value = on
         }
     }
 

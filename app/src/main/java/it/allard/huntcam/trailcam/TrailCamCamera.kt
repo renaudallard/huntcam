@@ -31,6 +31,7 @@ import android.bluetooth.BluetoothDevice
 import android.content.Context
 import androidx.core.content.edit
 import it.allard.huntcam.AppLog
+import it.allard.huntcam.camera.AacPlayer
 import it.allard.huntcam.camera.Alert
 import it.allard.huntcam.camera.Camera
 import it.allard.huntcam.camera.CameraInfo
@@ -196,6 +197,8 @@ class TrailCamCamera(
 
     override fun close() {
         ArLink.sink = null
+        ArLink.player?.close()
+        ArLink.player = null
         ArLink.onDisconnect = null
         ArLink.onEvent = null
         val h = handle
@@ -233,11 +236,13 @@ class TrailCamCamera(
 
     override fun startPhoneRecording(file: File) {
         ArLink.recorder = Mp4Writer(file)
+        scope.launch { audio() }
     }
 
     override fun stopPhoneRecording(): Boolean {
         val w = ArLink.recorder ?: return false
         ArLink.recorder = null
+        scope.launch { audio() }
         return try {
             w.close()
             AppLog.i(TAG, "recorded ${w.videoFrames} frames")
@@ -254,6 +259,34 @@ class TrailCamCamera(
         ArLink.resetFrameLog()
         ArLink.sink = sink
         cmd(CMD_START_AV)
+    }
+
+    override val hasLiveSound = true
+
+    @Volatile
+    private var sound = false
+    private var audioOn = false
+
+    override suspend fun setLiveSound(on: Boolean) {
+        sound = on
+        if (on && ArLink.player == null) ArLink.player = AacPlayer()
+        if (!on) {
+            ArLink.player?.close()
+            ArLink.player = null
+        }
+        audio()
+    }
+
+    /* The camera sends sound after 260, wanted to hear it or to record it. */
+    private suspend fun audio() {
+        val want = sound || ArLink.recorder != null
+        if (want == audioOn || handle < 0) return
+        try {
+            cmd(if (want) CMD_START_AUDIO else CMD_STOP_AUDIO)
+            audioOn = want
+        } catch (e: IOException) {
+            AppLog.w(TAG, "audio $want", e)
+        }
     }
 
     override suspend fun stopFrames() {
@@ -432,6 +465,8 @@ class TrailCamCamera(
         const val CMD_FORMAT = 518
         const val CMD_START_AV = 258
         const val CMD_STOP_AV = 259
+        const val CMD_START_AUDIO = 260
+        const val CMD_STOP_AUDIO = 261
         const val CMD_SNAP = 641
         const val CMD_RECORD = 643
         const val CMD_STOP_RECORD = 644
