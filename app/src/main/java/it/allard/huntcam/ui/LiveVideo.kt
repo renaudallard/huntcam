@@ -39,6 +39,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import it.allard.huntcam.AppLog
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
@@ -100,6 +103,29 @@ fun LiveVideo(url: String, modifier: Modifier = Modifier, onBottom: ((Bitmap) ->
         media.release()
         player.play()
         onDispose { player.stop() }
+    }
+    // In the background the stream would only drain the camera battery.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        var stopped = false
+        val watch = LifecycleEventObserver { _, e ->
+            when (e) {
+                // The view's surface goes away too: VLC must be given it again.
+                Lifecycle.Event.ON_STOP -> {
+                    stopped = true
+                    player.stop()
+                    player.detachViews()
+                }
+                Lifecycle.Event.ON_START -> if (stopped) {
+                    stopped = false
+                    layout[0]?.let { player.attachViews(it, null, false, false) }
+                    player.play()
+                }
+                else -> {}
+            }
+        }
+        lifecycle.addObserver(watch)
+        onDispose { lifecycle.removeObserver(watch) }
     }
 }
 
