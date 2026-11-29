@@ -62,6 +62,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -69,6 +70,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -107,6 +109,12 @@ fun CameraScreen(vm: AppViewModel, cam: Camera, snackbar: SnackbarHostState) {
     }
     var tab by rememberSaveable { mutableStateOf(Tab.LIVE) }
     var full by rememberSaveable { mutableStateOf(false) }
+    // Live view, playback and long saves stop when the screen sleeps, as in the cameras' apps.
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
     BackHandler { if (full) full = false else vm.leave() }
     if (full) {
         Box(Modifier.fillMaxSize()) {
