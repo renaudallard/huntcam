@@ -640,13 +640,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Leaving the gallery: back to capture mode, once the save in progress is done. */
     fun closeGallery() = queue { cam ->
         _saving.first { it == null }
-        applyMode(cam, _mode.value)
+        backToCapture(cam)
     }
 
     /** Settings are read in playback mode on Wildlife cameras, like the gallery. */
     fun openSettings() = queue { cam -> restoringMode(cam) { _settings.value = cam.settings() } }
 
-    fun closeSettings() = queue { cam -> applyMode(cam, _mode.value) }
+    fun closeSettings() = queue(::backToCapture)
+
+    /* Live view, snap and record all need the camera out of playback. */
+    private suspend fun backToCapture(cam: Camera) {
+        if (!applyMode(cam, _mode.value)) fail(R.string.err_mode)
+    }
 
     /** Send one change, then read the settings and the status again, the card may have changed. */
     fun changeSetting(key: String, value: String) = queue { cam ->
