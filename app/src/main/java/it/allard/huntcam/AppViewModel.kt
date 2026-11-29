@@ -310,7 +310,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         connect(FoundCamera(device, saved.name, saved.brand, _nearby.value[saved.address] ?: 0))
     }
 
-    fun connect(found: FoundCamera) = connect(found, auto = false)
+    /** A camera found by a scan, with the name the user gave it, if any. */
+    fun connect(found: FoundCamera, alias: String = "") {
+        newAlias = alias
+        connect(found, auto = false)
+    }
+
+    /* Given when a new camera was added, kept with it once it connects. */
+    private var newAlias = ""
 
     /*
      * What the cameras' apps check first. Without Bluetooth or Wi-Fi nothing can work;
@@ -425,7 +432,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             firmware = info.firmware,
             lastConnected = System.currentTimeMillis(),
             status = old?.status,
-            alias = old?.alias.orEmpty(),
+            alias = old?.alias ?: newAlias.also { newAlias = "" },
         )
         storeSaved(listOf(cam) + _saved.value.filterNot { it.address == cam.address })
     }

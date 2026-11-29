@@ -18,7 +18,8 @@ Early. The protocol code follows what the vendor apps do (see `docs/`).
    for TrailCam Go ones, their advertised service and manufacturer data.
 2. Connect: the app reads the camera's Wi-Fi credentials over BLE, the
    camera starts its access point, and Android shows its dialog to join
-   it. The whole app is then bound to that network. A remembered camera
+   it. The whole app is then bound to that network. A new camera can be
+   named before its first connection. A remembered camera
    can be renamed on the phone from its card's menu, which also shows
    what HuntCam knew of it at the last connection. The list can be
    searched and sorted by name or by last connection.
