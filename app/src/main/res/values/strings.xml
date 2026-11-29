@@ -215,6 +215,11 @@
     <string name="warn_vpn">A VPN is on, it may keep the camera unreachable</string>
     <string name="stop_recording_first">Stop recording first</string>
     <string name="try_again">Try again</string>
+    <string name="join_by_hand">Or join the camera\'s Wi-Fi in Android\'s settings, then try again:</string>
+    <string name="wifi_network">Network</string>
+    <string name="wifi_password">Password</string>
+    <string name="copy">Copy</string>
+    <string name="wifi_settings">Wi-Fi settings</string>
     <string name="file_saved">Saved to the phone</string>
     <string name="filter_all">All</string>
     <string name="filter_photos">Photos</string>

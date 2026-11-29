@@ -33,9 +33,11 @@ import android.net.MacAddress
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.wifi.WifiInfo
 import android.net.wifi.WifiNetworkSpecifier
 import it.allard.huntcam.AppLog
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 
 /**
@@ -56,6 +58,7 @@ class CameraWifi private constructor(
     companion object {
         // The Wildlife app gives the system two minutes to find the camera.
         private const val JOIN_TIMEOUT_MS = 120_000
+        private const val JOINED_WAIT_MS = 1_000L
         private const val TAG = "wifi"
 
         /**
@@ -70,6 +73,7 @@ class CameraWifi private constructor(
             bssid: String? = null,
         ): CameraWifi {
             val cm = context.getSystemService(ConnectivityManager::class.java)
+            joined(cm, ssid, onLost)?.let { return it }
             val builder = WifiNetworkSpecifier.Builder()
                 .setSsid(ssid)
                 .setWpa2Passphrase(passphrase)
@@ -116,6 +120,37 @@ class CameraWifi private constructor(
                 unregister(cm, callback)
                 throw IOException("could not bind to camera Wi-Fi")
             }
+            return CameraWifi(cm, callback)
+        }
+
+        /*
+         * The user may have joined the camera in Android's Wi-Fi settings,
+         * when the usual way failed: use that network then.
+         */
+        private suspend fun joined(cm: ConnectivityManager, ssid: String, onLost: () -> Unit): CameraWifi? {
+            val found = CompletableDeferred<Network>()
+            val callback = object : ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO) {
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                    val info = caps.transportInfo as? WifiInfo ?: return
+                    if (info.ssid == "\"$ssid\"") found.complete(network)
+                }
+
+                override fun onLost(network: Network) {
+                    if (found.isCompleted) onLost()
+                }
+            }
+            val request = NetworkRequest.Builder()
+                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            cm.registerNetworkCallback(request, callback)
+            // Networks already up are reported at once.
+            val network = withTimeoutOrNull(JOINED_WAIT_MS) { found.await() }
+            if (network == null || !cm.bindProcessToNetwork(network)) {
+                unregister(cm, callback)
+                return null
+            }
+            AppLog.i(TAG, "already on '$ssid' as $network")
             return CameraWifi(cm, callback)
         }
 

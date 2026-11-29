@@ -46,6 +46,7 @@ import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
 import it.allard.huntcam.camera.Mp4Writer
 import it.allard.huntcam.camera.Setting
+import it.allard.huntcam.camera.WifiDetails
 import it.allard.huntcam.camera.res
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -98,6 +99,8 @@ class TrailCamCamera(
     private var passwordAnswer: CompletableDeferred<String>? = null
 
     override suspend fun connect() {
+        // Offered for joining by hand when the phone cannot join it.
+        var unjoined: WifiDetails? = null
         try {
             set(CameraState.Connecting(Step.BLUETOOTH))
             val ap = TrailCamBle(context, device).wake()
@@ -105,7 +108,9 @@ class TrailCamCamera(
             delay(AP_BOOT_MS)
 
             set(CameraState.Connecting(Step.WIFI))
+            unjoined = WifiDetails(ap.ssid, ap.passphrase)
             wifi = CameraWifi.join(context, ap.ssid, ap.passphrase, ::onLinkLost, ap.bssid)
+            unjoined = null
 
             set(CameraState.Connecting(Step.SYNC))
             ArLink.onDisconnect = { h -> if (h == handle) onLinkLost() }
@@ -137,7 +142,7 @@ class TrailCamCamera(
         } catch (e: Exception) {
             AppLog.e(TAG, "connect failed", e)
             close()
-            set(CameraState.Failed(e.message ?: e.toString()))
+            set(CameraState.Failed(e.message ?: e.toString(), unjoined))
         }
     }
 

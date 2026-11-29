@@ -27,10 +27,13 @@
 
 package it.allard.huntcam.ui
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -70,9 +73,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -85,6 +91,7 @@ import it.allard.huntcam.R
 import it.allard.huntcam.camera.Camera
 import it.allard.huntcam.camera.CameraInfo
 import it.allard.huntcam.camera.CameraState
+import it.allard.huntcam.camera.WifiDetails
 
 /** The tabs of a connected camera, as in TrailCam Go. */
 private enum class Tab(val label: Int, val icon: Int) {
@@ -201,6 +208,26 @@ private fun Tabs(
     }
 }
 
+/** The camera's access point, to join in Android's settings when the phone could not. */
+@Composable
+private fun JoinByHand(w: WifiDetails) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    Spacer(Modifier.height(16.dp))
+    Text(stringResource(R.string.join_by_hand), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
+    listOf(R.string.wifi_network to w.ssid, R.string.wifi_password to w.passphrase).forEach { (label, value) ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("${stringResource(label)}: $value", style = MaterialTheme.typography.bodyMedium)
+            IconButton(onClick = { clipboard.setText(AnnotatedString(value)) }) {
+                Icon(painterResource(R.drawable.ic_copy), stringResource(R.string.copy))
+            }
+        }
+    }
+    TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }) {
+        Text(stringResource(R.string.wifi_settings))
+    }
+}
+
 @Composable
 private fun ConnectView(vm: AppViewModel, title: String, state: CameraState) {
     // Gives the text the theme colours: without it the name was black on dark.
@@ -226,6 +253,7 @@ private fun ConnectView(vm: AppViewModel, title: String, state: CameraState) {
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    state.wifi?.let { JoinByHand(it) }
                     Spacer(Modifier.height(32.dp))
                     Button(onClick = vm::retry, shape = RoundedCornerShape(24.dp), modifier = Modifier.width(220.dp)) {
                         Text(stringResource(R.string.try_again))

@@ -133,6 +133,9 @@ enum class CaptureMode { PHOTO, VIDEO }
 
 enum class Alert { BATTERY_LOW, POWER_OFF_SOON }
 
+/** A camera's access point. */
+data class WifiDetails(val ssid: String, val passphrase: String)
+
 enum class MediaKind { PHOTO, VIDEO }
 
 /**
@@ -174,7 +177,8 @@ sealed interface CameraState {
     /** The camera wants a 4 digit access code, or with [password] its password; [wrong] after a refusal. */
     data class NeedCode(val password: Boolean = false, val wrong: Boolean = false) : CameraState
     data class Connected(val info: CameraInfo) : CameraState
-    data class Failed(val reason: String) : CameraState
+    /** With [wifi], the access point the phone could not join, to join by hand. */
+    data class Failed(val reason: String, val wifi: WifiDetails? = null) : CameraState
     data object Disconnected : CameraState
 
     enum class Step { BLUETOOTH, WAKING, WIFI, SYNC }

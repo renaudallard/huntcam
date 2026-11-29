@@ -45,6 +45,7 @@ import it.allard.huntcam.camera.GattLink
 import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
 import it.allard.huntcam.camera.Setting
+import it.allard.huntcam.camera.WifiDetails
 import it.allard.huntcam.camera.exifTime
 import it.allard.huntcam.camera.res
 import kotlinx.coroutines.CancellationException
@@ -136,6 +137,8 @@ class WildlifeCamera(
     )
 
     override suspend fun connect() {
+        // Offered for joining by hand when the phone cannot join it.
+        var unjoined: WifiDetails? = null
         try {
             val creds = wake()
             checkCode(creds.code)
@@ -144,7 +147,9 @@ class WildlifeCamera(
 
             set(CameraState.Connecting(Step.WIFI))
             http.host = creds.host
+            unjoined = WifiDetails(creds.ssid, creds.passphrase)
             wifi = CameraWifi.join(context, creds.ssid, creds.passphrase, ::onLinkLost)
+            unjoined = null
             delay(500)
 
             set(CameraState.Connecting(Step.SYNC))
@@ -170,7 +175,7 @@ class WildlifeCamera(
         } catch (e: Exception) {
             AppLog.e(TAG, "connect failed", e)
             close()
-            set(CameraState.Failed(e.message ?: e.toString()))
+            set(CameraState.Failed(e.message ?: e.toString(), unjoined))
         }
     }
 
