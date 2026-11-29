@@ -289,6 +289,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             firmware = info.firmware,
             lastConnected = System.currentTimeMillis(),
             status = old?.status,
+            alias = old?.alias.orEmpty(),
         )
         storeSaved(listOf(cam) + _saved.value.filterNot { it.address == cam.address })
     }
@@ -340,7 +341,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** What to call the connected camera: the user's name for it, else its own. */
     fun titleOf(cam: Camera, saved: List<SavedCamera>): String =
-        saved.firstOrNull { it.address == target?.device?.address }?.title ?: cam.name
+        saved.firstOrNull { it.address == target?.device?.address }?.alias?.ifEmpty { null } ?: cam.name
 
     fun forget(cam: SavedCamera) {
         AppLog.i(TAG, "forget ${cam.name} ${cam.address}")
