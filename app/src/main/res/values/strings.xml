@@ -64,6 +64,10 @@
     <string name="exit_full_screen">Exit</string>
     <string name="status_model">Model</string>
     <string name="status_firmware">Firmware</string>
+    <string name="status_main_battery">Main battery</string>
+    <string name="status_spare">Spare battery</string>
+    <string name="spare_none">None</string>
+    <string name="spare_in_use">%1$s, in use</string>
     <string name="status_battery">Battery</string>
     <string name="status_storage">Storage</string>
     <string name="status_temperature">Temperature</string>

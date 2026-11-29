@@ -77,7 +77,11 @@ fun StatusTab(vm: AppViewModel, info: CameraInfo) {
                 stringResource(R.string.status_model) to info.model.ifEmpty { null },
                 stringResource(R.string.status_firmware) to info.firmware.ifEmpty { null },
             ) + info.details.map { (label, value) -> label.text() to value } + listOf(
-                stringResource(R.string.status_battery) to batteryText(status, labelled = true),
+                stringResource(if (status?.spare != null) R.string.status_main_battery else R.string.status_battery) to
+                    batteryText(status, labelled = true),
+            ) + listOfNotNull(
+                spareText(status)?.let { stringResource(R.string.status_spare) to it },
+            ) + listOf(
                 stringResource(R.string.status_storage) to storageText(status),
                 stringResource(R.string.status_temperature) to temperatureText(status),
             ) + listOfNotNull(status?.clock?.let { stringResource(R.string.status_clock) to it.format(CLOCK) })

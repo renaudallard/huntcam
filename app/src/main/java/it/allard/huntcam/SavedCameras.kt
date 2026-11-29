@@ -31,6 +31,7 @@ import android.content.Context
 import it.allard.huntcam.camera.Brand
 import it.allard.huntcam.camera.shownName
 import it.allard.huntcam.camera.CameraStatus
+import it.allard.huntcam.camera.SpareBattery
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -108,7 +109,10 @@ internal fun toJson(cameras: List<SavedCamera>): String = JSONArray().apply {
                                 .putOpt("charging", s.charging)
                                 .putOpt("sdFree", s.sdFreeBytes)
                                 .putOpt("sdTotal", s.sdTotalBytes)
-                                .putOpt("temperature", s.temperatureC),
+                                .putOpt("temperature", s.temperatureC)
+                                .apply {
+                                    s.spare?.let { b -> put("spare", JSONObject().putOpt("percent", b.percent).put("inUse", b.inUse)) }
+                                },
                         )
                     }
                 },
@@ -138,6 +142,9 @@ internal fun fromJson(text: String): List<SavedCamera> {
                     sdFreeBytes = if (it.has("sdFree")) it.optLong("sdFree") else null,
                     sdTotalBytes = if (it.has("sdTotal")) it.optLong("sdTotal") else null,
                     temperatureC = if (it.has("temperature")) it.optInt("temperature") else null,
+                    spare = it.optJSONObject("spare")?.let { b ->
+                        SpareBattery(if (b.has("percent")) b.optInt("percent") else null, b.optBoolean("inUse"))
+                    },
                 )
             },
         )

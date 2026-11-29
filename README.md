@@ -29,7 +29,8 @@ Early. The protocol code follows what the vendor apps do (see `docs/`).
    at its set length; night view, since Wildlife cameras light their IR
    only while they record: it records for as long as it shows, then
    deletes the clips it made), Gallery, Status (model, firmware,
-   battery, storage with how full the card is, or that it is missing or
+   battery, and the spare one on TrailCam Go cameras that take two,
+   storage with how full the card is, or that it is missing or
    unreadable, temperature; Wildlife cameras only print their
    temperature on the picture, so it is read from live view) and
    Settings. The gallery shows the camera's files in a grid by day; a

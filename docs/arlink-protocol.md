@@ -127,6 +127,11 @@ carry a command specific result field (`cmdRet`, `delRet`, `formatRet`,
 `tiltCurAngle`, plus a capability object with `languages[].langCode`,
 `imgResolutions[]`, `videoResolutions[]` and `support*` booleans.
 
+`batType` 3 means a main and a spare battery: `batPercent` is the main
+one, `emergencyBatPercent` the spare (over 100 when none is in), and
+`curBatType` 2 means the camera runs on the main one. `sdFreeMB` and
+`sdTotalMB` both -1 mean no card; `sdCardFormatErr` 1 an unreadable one.
+
 513 uses the same names, except time is sent as `utcTime` and `timeZone`.
 
 ### Live view and audio

@@ -29,6 +29,7 @@ package it.allard.huntcam
 
 import it.allard.huntcam.camera.Brand
 import it.allard.huntcam.camera.CameraStatus
+import it.allard.huntcam.camera.SpareBattery
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -40,7 +41,7 @@ class SavedCamerasTest {
         val cams = listOf(
             SavedCamera(
                 "F4:C1:56:14:66:E4", "TC100_66E4", Brand.TRAILCAM, "E330WHB", "WOLFANG WT09 V2.1.0.2-D", 1795893038000,
-                CameraStatus(100, false, 29870L shl 20, 30436L shl 20, 2),
+                CameraStatus(100, false, 29870L shl 20, 30436L shl 20, 2, spare = SpareBattery(40, true)),
             ),
             SavedCamera("12:34:24:0A:A2:8F", "HTC-240AA28F", Brand.WILDLIFE, status = CameraStatus(sdFreeBytes = 31237341184)),
             SavedCamera("00:11:22:33:44:55", "new", Brand.WILDLIFE, alias = "Garden"),

@@ -28,6 +28,7 @@
 package it.allard.huntcam.trailcam
 
 import it.allard.huntcam.camera.CardState
+import it.allard.huntcam.camera.SpareBattery
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -140,7 +141,7 @@ class TrailCamTest {
         // values were cut from the log, these are made up.
         val wt09 = org.json.JSONObject(
             """{"batPercent":100,"emergencyBatPercent":200,"isCharging":false,"isSolarCharging":false,""" +
-                """"temperature":2,"sdTotalMB":30436,"sdFreeMB":29870}""",
+                """"temperature":2,"sdTotalMB":30436,"sdFreeMB":29870,"batType":3,"curBatType":2}""",
         )
         val s = deviceStatus(wt09)
         assertEquals(100, s.batteryPercent)
@@ -154,6 +155,8 @@ class TrailCamTest {
         assertNull(odd.sdTotalBytes)
         assertNull(deviceStatus(org.json.JSONObject("{}")).charging)
         assertEquals(CardState.OK, s.card)
+        // A WT09 has room for a spare battery, empty, and runs on the main one.
+        assertEquals(SpareBattery(null, false), s.spare)
         assertEquals(CardState.MISSING, deviceStatus(org.json.JSONObject("""{"sdFreeMB":-1,"sdTotalMB":-1}""")).card)
         assertEquals(CardState.ERROR, deviceStatus(org.json.JSONObject("""{"sdFreeMB":0,"sdTotalMB":0,"sdCardFormatErr":1}""")).card)
     }

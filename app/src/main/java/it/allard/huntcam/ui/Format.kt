@@ -67,6 +67,14 @@ fun batteryText(s: CameraStatus?, labelled: Boolean = false): String? {
     return stringResource(res, pct)
 }
 
+/** The spare battery's level and whether it is the one in use, or null without one. */
+@Composable
+fun spareText(s: CameraStatus?): String? {
+    val b = s?.spare ?: return null
+    val level = b.percent?.let { stringResource(R.string.level, it) } ?: return stringResource(R.string.spare_none)
+    return if (b.inUse) stringResource(R.string.spare_in_use, level) else level
+}
+
 @Composable
 fun storageText(s: CameraStatus?): String? {
     when (s?.card) {

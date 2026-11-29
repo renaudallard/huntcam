@@ -205,7 +205,12 @@ data class CameraStatus(
     val clock: LocalDateTime? = null,
     /** Whether a usable SD card is in, when the camera says; not kept with the card. */
     val card: CardState? = null,
+    /** A second battery, on cameras that take one; [batteryPercent] is then the main one. */
+    val spare: SpareBattery? = null,
 )
+
+/** The second battery: its level, null when none is in, and whether the camera runs on it. */
+data class SpareBattery(val percent: Int?, val inUse: Boolean)
 
 enum class CardState { OK, MISSING, ERROR }
 
