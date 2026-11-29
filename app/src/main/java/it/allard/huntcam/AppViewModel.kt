@@ -35,6 +35,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.Environment
+import android.util.LruCache
 import android.provider.MediaStore
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.core.content.edit
@@ -90,7 +91,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var reconnects = 0
     private var target: FoundCamera? = null
     // By savedKey: a name comes back after a format or a delete, for another picture.
-    private val thumbs = HashMap<String, ImageBitmap>()
+    private val thumbs = object : LruCache<String, ImageBitmap>(THUMB_CACHE_BYTES) {
+        override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
+    }
     private val shotTimes = HashMap<String, LocalDateTime>()
 
     /* One camera command at a time, see exclusive. */
@@ -324,7 +327,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _status.value = null
         printedTemperature = null
         closeView()
-        thumbs.clear()
+        thumbs.evictAll()
         shotTimes.clear()
         connectJob = viewModelScope.launch {
             cam.connect()
@@ -675,7 +678,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _busy.first { !it }
         val bytes = cam.thumbnail(file) ?: return null
         val img = withContext(Dispatchers.Default) { decodeScaled(bytes, THUMB_PX) } ?: return null
-        thumbs[savedKey(file)] = img
+        thumbs.put(savedKey(file), img)
         // The newest picture shows on the camera's card at home.
         val address = target?.device?.address
         if (address != null && file.id == _media.value?.firstOrNull()?.id) {
@@ -906,6 +909,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val NEARBY_RETRY_MS = 10_000L
         const val TAG = "ui"
         const val THUMB_PX = 320
+
+        // A full card would otherwise keep every thumbnail in memory.
+        const val THUMB_CACHE_BYTES = 48 * 1024 * 1024
 
         fun mimeOf(name: String, photo: Boolean): String = when (name.substringAfterLast('.').lowercase()) {
             "jpg", "jpeg" -> "image/jpeg"
