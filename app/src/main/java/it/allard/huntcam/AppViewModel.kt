@@ -595,6 +595,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Open the file [step] places away in the gallery's order, if there is one. */
+    fun viewNext(step: Int) {
+        val list = _media.value ?: return
+        val i = list.indexOfFirst { it.id == _preview.value?.file?.id }
+        if (i < 0) return
+        list.getOrNull(i + step)?.let(::view)
+    }
+
     fun closeView() {
         previewJob?.cancel()
         previewJob = null

@@ -30,9 +30,11 @@ package it.allard.huntcam.ui
 import android.widget.MediaController
 import android.widget.VideoView
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -48,6 +50,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -70,6 +74,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -84,6 +89,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlin.math.abs
 
 /** One file full screen, from its copy in the cache, with Save and Delete. */
 @Composable
@@ -114,7 +120,17 @@ fun Viewer(vm: AppViewModel, preview: AppViewModel.Preview, snackbar: SnackbarHo
                 )
             }
         }
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        // A swipe moves to the next or previous file; zoomed photos pan instead.
+        Box(
+            Modifier.weight(1f).fillMaxWidth().pointerInput(file.id) {
+                var dx = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { dx = 0f },
+                    onDragEnd = { if (abs(dx) > size.width / SWIPE_PART) vm.viewNext(if (dx < 0) 1 else -1) },
+                ) { _, d -> dx += d }
+            },
+            contentAlignment = Alignment.Center,
+        ) {
             val local = preview.local
             if (file.kind == MediaKind.VIDEO) Video(local)
             when {
@@ -124,7 +140,14 @@ fun Viewer(vm: AppViewModel, preview: AppViewModel.Preview, snackbar: SnackbarHo
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
         SavingBar(saving)
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = { vm.viewNext(-1) }) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.previous), tint = Color.White)
+            }
             TextButton(onClick = { vm.save(listOf(file)) }, enabled = saving == null) {
                 Icon(painterResource(R.drawable.ic_download), contentDescription = null)
                 Spacer(Modifier.padding(4.dp))
@@ -134,6 +157,9 @@ fun Viewer(vm: AppViewModel, preview: AppViewModel.Preview, snackbar: SnackbarHo
                 Icon(Icons.Filled.Delete, contentDescription = null)
                 Spacer(Modifier.padding(4.dp))
                 Text(stringResource(R.string.delete))
+            }
+            IconButton(onClick = { vm.viewNext(1) }) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.next), tint = Color.White)
             }
         }
     }
@@ -145,6 +171,9 @@ fun Viewer(vm: AppViewModel, preview: AppViewModel.Preview, snackbar: SnackbarHo
         }
     }
 }
+
+// A swipe longer than this part of the width changes file.
+private const val SWIPE_PART = 6
 
 private val TIME: DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
 
@@ -165,6 +194,8 @@ private fun Loading(percent: Int) {
 }
 
 /** The photo, scaled to the screen, pinch to zoom. */
+// canPan lets a swipe at normal size reach the viewer, it is still marked experimental.
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Photo(file: File) {
     val img by produceState<ImageBitmap?>(null, file) {
@@ -180,7 +211,7 @@ private fun Photo(file: File) {
         Image(
             it,
             contentDescription = null,
-            modifier = Modifier.fillMaxSize().transformable(zoom).graphicsLayer {
+            modifier = Modifier.fillMaxSize().transformable(zoom, canPan = { scale > 1f }).graphicsLayer {
                 scaleX = scale
                 scaleY = scale
                 translationX = offset.x
