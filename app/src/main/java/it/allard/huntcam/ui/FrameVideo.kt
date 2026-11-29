@@ -48,6 +48,7 @@ import it.allard.huntcam.camera.VideoFrame
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 
@@ -97,6 +98,9 @@ fun FrameVideo(cam: Camera, modifier: Modifier = Modifier, onGrabber: (FrameGrab
         try {
             cam.startFrames(decoder)
             awaitCancellation()
+        } catch (e: IOException) {
+            // A link going down meanwhile: the camera screen shows that, not a crash.
+            AppLog.w(TAG, "live start", e)
         } finally {
             withContext(NonCancellable) { cam.stopFrames() }
         }
@@ -190,8 +194,6 @@ private class FrameDecoder(private val surface: Surface) : FrameSink {
         }
         codec = null
     }
-
-    private companion object {
-        const val TAG = "frames"
-    }
 }
+
+private const val TAG = "frames"
