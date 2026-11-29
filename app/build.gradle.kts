@@ -14,8 +14,8 @@ android {
         versionCode = 7
         versionName = "0.0.7"
 
-        // The cameras' own apps only ship arm64 code, and the TrailCam
-        // native library this app will load later exists for arm64 only.
+        // The cameras' own apps only ship arm64 code: libVLC's other ABIs
+        // would only make the APK larger.
         ndk {
             abiFilters += "arm64-v8a"
         }
