@@ -278,8 +278,8 @@ class WildlifeProtocolTest {
         assertEquals(100 to null, batteryOf(400))
         assertEquals(null to true, batteryOf(101))
         assertEquals(null to true, batteryOf(206))
-        assertNull(batteryOf(203))
-        assertNull(batteryOf(401))
+        assertEquals(null to null, batteryOf(203))
+        assertEquals(null to null, batteryOf(401))
         assertNull(batteryOf(-1))
     }
 }

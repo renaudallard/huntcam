@@ -240,12 +240,14 @@ internal fun cmdStatuses(xml: String): Map<String, Int> {
 /**
  * The battery a 9019 push carries, as the Wildlife app shows it: 0..100
  * and 300..400 are percentages, 101 and 206 mean charging. Bar levels
- * (200..205) and 401 give no number, so they stay unknown.
+ * (200..205) and 401 give no number, so both stay unknown, though they
+ * end a charge shown before. Null for a value that means nothing.
  */
 internal fun batteryOf(v: Int): Pair<Int?, Boolean?>? = when (v) {
     in 0..100 -> v to null
     in 300..400 -> (v - 300) to null
     101, 206 -> null to true
+    in 200..205, 401 -> null to null
     else -> null
 }
 
