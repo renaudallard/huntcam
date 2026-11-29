@@ -294,7 +294,10 @@ class WildlifeCamera(
     }
 
     override suspend fun setMode(mode: CaptureMode): Boolean =
-        http.ok("3001", par = if (mode == CaptureMode.PHOTO) "$MODE_PHOTO" else "$MODE_VIDEO")
+        switchTo(if (mode == CaptureMode.PHOTO) MODE_PHOTO else MODE_VIDEO)
+
+    // Switching took up to 3 s, and over 5 s right after a 20 MB download.
+    private suspend fun switchTo(mode: Int): Boolean = http.ok("3001", par = "$mode", timeoutMs = SWITCH_TIMEOUT_MS)
 
     override suspend fun takePhoto(): Boolean = http.ok("1001")
 
@@ -310,7 +313,7 @@ class WildlifeCamera(
 
     override suspend fun listMedia(): List<MediaFile> {
         // The camera's app switches to playback mode before listing.
-        http.ok("3001", par = "$MODE_PLAYBACK")
+        switchTo(MODE_PLAYBACK)
         val files = mediaFolders(page("/DCIM/"), chip).flatMap { parseListing(page("/DCIM/$it/")) }
         // Correct the listing times by what the newest photo's EXIF says.
         val ref = files.filter { it.kind == MediaKind.PHOTO }.maxByOrNull { epoch(it.time) }
@@ -350,6 +353,7 @@ class WildlifeCamera(
         const val MODE_PHOTO = 0
         const val MODE_VIDEO = 1
         const val MODE_PLAYBACK = 2
+        const val SWITCH_TIMEOUT_MS = 15_000
         const val HEARTBEAT_MS = 20_000L
         const val HANDSHAKE_TIMEOUT_MS = 40_000L
         const val TAG = "wildlife"

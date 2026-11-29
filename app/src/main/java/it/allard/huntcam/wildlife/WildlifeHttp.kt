@@ -41,23 +41,23 @@ import java.net.URL
 internal class WildlifeHttp(@Volatile var host: String) {
 
     /** Run `?custom=1&cmd=[cmd]`, with the optional `par` and `str` arguments. */
-    suspend fun command(cmd: String, par: String? = null, str: String? = null): String {
+    suspend fun command(cmd: String, par: String? = null, str: String? = null, timeoutMs: Int = TIMEOUT_MS): String {
         val q = StringBuilder("/?custom=1&cmd=").append(cmd)
         if (par != null) q.append("&par=").append(par)
         if (str != null) q.append("&str=").append(str)
-        val reply = String(fetch(q.toString()), Charsets.UTF_8)
+        val reply = String(fetch(q.toString(), timeoutMs = timeoutMs), Charsets.UTF_8)
         AppLog.i(TAG, "cmd $cmd -> ${reply.replace(Regex("\\s+"), " ").take(400)}")
         return reply
     }
 
     /** True when the camera answered [cmd] with status 0. */
-    suspend fun ok(cmd: String, par: String? = null, str: String? = null): Boolean =
-        statusOf(command(cmd, par, str), cmd) == 0
+    suspend fun ok(cmd: String, par: String? = null, str: String? = null, timeoutMs: Int = TIMEOUT_MS): Boolean =
+        statusOf(command(cmd, par, str, timeoutMs), cmd) == 0
 
     /** The whole file, or only its first [limit] bytes when [limit] is positive. */
-    suspend fun fetch(path: String, limit: Int = 0): ByteArray {
+    suspend fun fetch(path: String, limit: Int = 0, timeoutMs: Int = TIMEOUT_MS): ByteArray {
         val buf = ByteArrayOutputStream()
-        stream(path, buf, limit)
+        stream(path, buf, limit, timeoutMs = timeoutMs)
         return buf.toByteArray()
     }
 
@@ -67,13 +67,14 @@ internal class WildlifeHttp(@Volatile var host: String) {
         out: OutputStream,
         limit: Int = 0,
         progress: (Int) -> Unit = {},
+        timeoutMs: Int = TIMEOUT_MS,
     ): Unit = withContext(Dispatchers.IO) {
         // Paths are sent as the camera's app sends them, backslashes included.
         val c = URL("http://$host$path").openConnection() as HttpURLConnection
         val start = System.nanoTime()
         try {
-            c.connectTimeout = TIMEOUT_MS
-            c.readTimeout = TIMEOUT_MS
+            c.connectTimeout = timeoutMs
+            c.readTimeout = timeoutMs
             c.setRequestProperty("Accept", "*/*")
             // Only plain start ranges: the camera announces byte ranges, but
             // other forms were never seen working on it.
