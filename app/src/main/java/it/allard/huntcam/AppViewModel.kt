@@ -332,6 +332,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Give a camera a name of the user's; empty goes back to the camera's own. */
+    fun rename(cam: SavedCamera, alias: String) {
+        AppLog.i(TAG, "rename ${cam.address} to '$alias'")
+        storeSaved(_saved.value.map { if (it.address == cam.address) it.copy(alias = alias.trim()) else it })
+    }
+
+    /** What to call the connected camera: the user's name for it, else its own. */
+    fun titleOf(cam: Camera, saved: List<SavedCamera>): String =
+        saved.firstOrNull { it.address == target?.device?.address }?.title ?: cam.name
+
     fun forget(cam: SavedCamera) {
         AppLog.i(TAG, "forget ${cam.name} ${cam.address}")
         store.picture(cam.address).delete()

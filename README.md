@@ -18,7 +18,8 @@ Early. The protocol code follows what the vendor apps do (see `docs/`).
    for TrailCam Go ones, their advertised service and manufacturer data.
 2. Connect: the app reads the camera's Wi-Fi credentials over BLE, the
    camera starts its access point, and Android shows its dialog to join
-   it. The whole app is then bound to that network.
+   it. The whole app is then bound to that network. A remembered camera
+   can be renamed on the phone from its card's menu.
 3. The camera clock is set from the phone, then live view starts.
 4. The camera screen has four tabs, as in TrailCam Go: Live view
    (record, snap, full screen), Gallery, Status (model, firmware,

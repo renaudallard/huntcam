@@ -60,6 +60,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,6 +71,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,7 +81,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -99,6 +103,7 @@ fun HomeScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit, onAdd: (
     val nearby by vm.nearby.collectAsStateWithLifecycle()
     val pictures by vm.pictures.collectAsStateWithLifecycle()
     var forgetting by remember { mutableStateOf<SavedCamera?>(null) }
+    var renaming by remember { mutableStateOf<SavedCamera?>(null) }
     if (granted) {
         DisposableEffect(Unit) {
             vm.watchNearby()
@@ -144,6 +149,7 @@ fun HomeScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit, onAdd: (
                             rssi = nearby[cam.address],
                             onOpen = { vm.connect(cam) },
                             onForget = { forgetting = cam },
+                            onRename = { renaming = cam },
                         )
                     }
                 }
@@ -153,7 +159,7 @@ fun HomeScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit, onAdd: (
     forgetting?.let { cam ->
         AlertDialog(
             onDismissRequest = { forgetting = null },
-            title = { Text(stringResource(R.string.forget_title, cam.name)) },
+            title = { Text(stringResource(R.string.forget_title, cam.title)) },
             text = { Text(stringResource(R.string.forget_body)) },
             confirmButton = {
                 TextButton(onClick = {
@@ -164,7 +170,33 @@ fun HomeScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit, onAdd: (
             dismissButton = { TextButton(onClick = { forgetting = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+    renaming?.let { cam ->
+        var text by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+            mutableStateOf(TextFieldValue(cam.title, TextRange(cam.title.length)))
+        }
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text(stringResource(R.string.rename)) },
+            text = {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { if (it.text.length <= MAX_ALIAS) text = it },
+                    singleLine = true,
+                    supportingText = { Text(stringResource(R.string.rename_hint, cam.name)) },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.rename(cam, if (text.text.trim() == cam.name) "" else text.text)
+                    renaming = null
+                }) { Text(stringResource(R.string.ok)) }
+            },
+            dismissButton = { TextButton(onClick = { renaming = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
 }
+
+private const val MAX_ALIAS = 30
 
 /** Centered glyph, text and a green action, for empty and permission states. */
 @Composable
@@ -206,6 +238,7 @@ private fun CameraCard(
     rssi: Int?,
     onOpen: () -> Unit,
     onForget: () -> Unit,
+    onRename: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     Card(
@@ -221,7 +254,7 @@ private fun CameraCard(
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        cam.name,
+                        cam.title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -233,6 +266,13 @@ private fun CameraCard(
                             Icon(Icons.Filled.MoreVert, stringResource(R.string.more))
                         }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.rename)) },
+                                onClick = {
+                                    menu = false
+                                    onRename()
+                                },
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.forget)) },
                                 onClick = {

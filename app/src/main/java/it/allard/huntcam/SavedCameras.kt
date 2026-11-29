@@ -46,7 +46,11 @@ data class SavedCamera(
     /** Last successful connection, ms since the epoch. */
     val lastConnected: Long = 0,
     val status: CameraStatus? = null,
-)
+    /** A name the user gave it, kept on the phone only. */
+    val alias: String = "",
+) {
+    val title: String get() = alias.ifEmpty { name }
+}
 
 /** The remembered cameras: a JSON file, plus a card picture per camera. */
 class SavedCameras(context: Context) {
@@ -92,6 +96,7 @@ internal fun toJson(cameras: List<SavedCamera>): String = JSONArray().apply {
                 .put("model", c.model)
                 .put("firmware", c.firmware)
                 .put("lastConnected", c.lastConnected)
+                .apply { if (c.alias.isNotEmpty()) put("alias", c.alias) }
                 .apply {
                     c.status?.let { s ->
                         put(
@@ -123,6 +128,7 @@ internal fun fromJson(text: String): List<SavedCamera> {
             model = o.optString("model"),
             firmware = o.optString("firmware"),
             lastConnected = o.optLong("lastConnected"),
+            alias = o.optString("alias"),
             status = s?.let {
                 CameraStatus(
                     batteryPercent = if (it.has("battery")) it.optInt("battery") else null,

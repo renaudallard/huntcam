@@ -43,9 +43,11 @@ class SavedCamerasTest {
                 CameraStatus(100, false, 29870L shl 20, 30436L shl 20, 2),
             ),
             SavedCamera("12:34:24:0A:A2:8F", "HTC-240AA28F", Brand.WILDLIFE, status = CameraStatus(sdFreeBytes = 31237341184)),
-            SavedCamera("00:11:22:33:44:55", "new", Brand.WILDLIFE),
+            SavedCamera("00:11:22:33:44:55", "new", Brand.WILDLIFE, alias = "Garden"),
         )
         assertEquals(cams, fromJson(toJson(cams)))
+        assertEquals("Garden", cams[2].title)
+        assertEquals("HTC-240AA28F", cams[1].title)
     }
 
     @Test

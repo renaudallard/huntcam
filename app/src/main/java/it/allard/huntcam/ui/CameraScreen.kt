@@ -98,11 +98,13 @@ private enum class Tab(val label: Int, val icon: Int) {
 @Composable
 fun CameraScreen(vm: AppViewModel, cam: Camera, snackbar: SnackbarHostState) {
     val state by cam.state.collectAsStateWithLifecycle()
+    val saved by vm.saved.collectAsStateWithLifecycle()
+    val title = vm.titleOf(cam, saved)
     val s = state
     if (s !is CameraState.Connected) {
         BackHandler { vm.leave() }
         Box(Modifier.fillMaxSize()) {
-            ConnectView(vm, cam, s)
+            ConnectView(vm, title, s)
             BottomSnackbar(snackbar)
         }
         return
@@ -126,7 +128,7 @@ fun CameraScreen(vm: AppViewModel, cam: Camera, snackbar: SnackbarHostState) {
     val preview by vm.preview.collectAsStateWithLifecycle()
     Box {
         // Only one of them shows the snackbar.
-        Tabs(vm, cam, s.info, tab, { tab = it }, snackbar.takeIf { preview == null }) { full = true }
+        Tabs(vm, cam, title, s.info, tab, { tab = it }, snackbar.takeIf { preview == null }) { full = true }
         // Over the tabs rather than instead, so the gallery keeps its place.
         preview?.let { Viewer(vm, it, snackbar) }
     }
@@ -137,6 +139,7 @@ fun CameraScreen(vm: AppViewModel, cam: Camera, snackbar: SnackbarHostState) {
 private fun Tabs(
     vm: AppViewModel,
     cam: Camera,
+    title: String,
     info: CameraInfo,
     tab: Tab,
     onTab: (Tab) -> Unit,
@@ -148,7 +151,7 @@ private fun Tabs(
         snackbarHost = { snackbar?.let { SnackbarHost(it) } },
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text(cam.name, fontWeight = FontWeight.SemiBold) },
+                title = { Text(title, fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = vm::leave) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.disconnect))
@@ -199,7 +202,7 @@ private fun Tabs(
 }
 
 @Composable
-private fun ConnectView(vm: AppViewModel, cam: Camera, state: CameraState) {
+private fun ConnectView(vm: AppViewModel, title: String, state: CameraState) {
     // Gives the text the theme colours: without it the name was black on dark.
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -214,7 +217,7 @@ private fun ConnectView(vm: AppViewModel, cam: Camera, state: CameraState) {
                 modifier = Modifier.size(88.dp),
             )
             Spacer(Modifier.height(24.dp))
-            Text(cam.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(24.dp))
             when (state) {
                 is CameraState.Failed -> {
