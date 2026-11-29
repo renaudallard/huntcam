@@ -51,6 +51,9 @@ class Mp4Writer(file: File) : Closeable {
     private var audioTrack = -1
     private var started = false
     private var closed = false
+
+    /* MediaMuxer throws unchecked exceptions; the first one ends the file. */
+    private var failure: RuntimeException? = null
     private var baseMs = -1L
     private var lastVideoUs = -1L
     private var lastAudioUs = -1L
@@ -64,7 +67,7 @@ class Mp4Writer(file: File) : Closeable {
 
     @Synchronized
     fun video(data: ByteArray, len: Int, hevc: Boolean, key: Boolean, width: Int, height: Int, ms: Long) {
-        if (closed) return
+        if (closed || failure != null) return
         val nals = nalUnits(data, len)
         if (videoFormat == null) {
             // Nothing decodes before the first keyframe carrying the parameter sets.
@@ -81,7 +84,7 @@ class Mp4Writer(file: File) : Closeable {
 
     @Synchronized
     fun audio(data: ByteArray, len: Int, ms: Long) {
-        if (closed || baseMs < 0) return
+        if (closed || failure != null || baseMs < 0) return
         for (f in adtsFrames(data, len)) {
             if (audioFormat == null && !started) {
                 audioFormat = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, f.sampleRate, f.channels)
@@ -93,12 +96,18 @@ class Mp4Writer(file: File) : Closeable {
     }
 
     private fun add(s: Sample) {
-        if (!started) {
-            waiting += s
-            if (audioFormat != null || videoFrames >= VIDEO_WITHOUT_AUDIO) start()
-            return
+        try {
+            if (!started) {
+                waiting += s
+                if (audioFormat != null || videoFrames >= VIDEO_WITHOUT_AUDIO) start()
+                return
+            }
+            write(s)
+        } catch (e: RuntimeException) {
+            AppLog.e(TAG, "muxer failed", e)
+            failure = e
+            waiting.clear()
         }
-        write(s)
     }
 
     private fun start() {
@@ -136,11 +145,19 @@ class Mp4Writer(file: File) : Closeable {
         if (closed) return
         closed = true
         try {
+            failure?.let { throw IOException("cannot write the file", it) }
             if (!started) start()
             if (!started) throw IOException("no video keyframe received")
             muxer.stop()
+        } catch (e: RuntimeException) {
+            throw IOException("cannot finish the file", e)
         } finally {
-            muxer.release()
+            // release() stops a started muxer, and that throws once it failed.
+            try {
+                muxer.release()
+            } catch (e: RuntimeException) {
+                AppLog.w(TAG, "muxer release", e)
+            }
         }
     }
 
