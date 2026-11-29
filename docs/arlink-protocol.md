@@ -266,7 +266,7 @@ with JSON about 7 s later:
 
 `ret` -1 battery low, -2 Wi-Fi failed, -4 powered off. The app waits
 20 s and retries once, then falls back to Wi-Fi details cached from an
-earlier connection (HuntCam does not cache).
+earlier connection. HuntCam does the same, but not after a `ret` refusal.
 
 ### Wi-Fi and login
 
