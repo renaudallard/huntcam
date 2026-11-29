@@ -203,4 +203,5 @@
     <string name="err_open">Could not open %1$s: %2$s</string>
     <string name="err_delete">The camera did not delete the file</string>
     <string name="err_setting">The camera refused the change</string>
+    <string name="stop_recording_first">Stop recording first</string>
 </resources>

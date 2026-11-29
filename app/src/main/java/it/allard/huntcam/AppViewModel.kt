@@ -589,6 +589,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** False, with a word to the user, while the camera records: it must stay in capture mode. */
+    fun mayBrowse(): Boolean {
+        if (_recording.value) fail(R.string.stop_recording_first)
+        return !_recording.value
+    }
+
     private fun fail(res: Int) {
         _message.value = getApplication<Application>().getString(res)
     }

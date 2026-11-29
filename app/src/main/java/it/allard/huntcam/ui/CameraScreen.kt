@@ -156,7 +156,9 @@ private fun Tabs(
                 Tab.entries.forEach { t ->
                     NavigationBarItem(
                         selected = tab == t,
-                        onClick = {
+                        onClick = click@{
+                            // Gallery and settings put a Wildlife camera in playback mode.
+                            if ((t == Tab.GALLERY || t == Tab.SETTINGS) && t != tab && !vm.mayBrowse()) return@click
                             if (tab == Tab.GALLERY && t != Tab.GALLERY) vm.closeGallery()
                             if (t == Tab.GALLERY && tab != Tab.GALLERY) vm.openGallery()
                             if (tab == Tab.SETTINGS && t != Tab.SETTINGS) vm.closeSettings()
