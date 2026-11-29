@@ -164,7 +164,8 @@ class TrailCamCamera(
 
     /*
      * As TrailCam Go does, a camera that does not answer over BLE may still
-     * have its access point up: try the details of the last wake then.
+     * have its access point up: try the details of the last wake then. One
+     * that answered no (low battery, Wi-Fi failure) is taken at its word.
      */
     private suspend fun wake(): WakeReply.Wifi {
         val key = device.address
@@ -172,6 +173,8 @@ class TrailCamCamera(
             TrailCamBle(context, device).wake().also {
                 aps.edit { putString(key, listOf(it.ssid, it.bssid, it.passphrase).joinToString("\n")) }
             }
+        } catch (e: WakeRefusedException) {
+            throw e
         } catch (e: IOException) {
             val last = aps.getString(key, null)?.split("\n")?.takeIf { it.size == 3 } ?: throw e
             AppLog.w(TAG, "BLE wake failed (${e.message}), trying the last access point '${last[0]}'")

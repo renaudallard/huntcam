@@ -40,6 +40,9 @@ import java.io.IOException
  * details, the way TrailCam Go does: one wake message, 20 s for the
  * answer, one retry.
  */
+/** The camera answered the wake, but will not start its Wi-Fi. */
+internal class WakeRefusedException(reason: String) : IOException(reason)
+
 internal class TrailCamBle(private val context: Context, private val device: BluetoothDevice) {
 
     suspend fun wake(): WakeReply.Wifi {
@@ -54,7 +57,7 @@ internal class TrailCamBle(private val context: Context, private val device: Blu
                 when (val r = withTimeoutOrNull(WAKE_TIMEOUT_MS) { reply(link, frames) }) {
                     null -> AppLog.w(TAG, "no answer to wake attempt $attempt")
                     is WakeReply.Wifi -> return r
-                    is WakeReply.Refused -> throw IOException(r.reason)
+                    is WakeReply.Refused -> throw WakeRefusedException(r.reason)
                 }
             }
             throw IOException("camera did not answer over Bluetooth")
