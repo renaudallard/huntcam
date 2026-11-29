@@ -76,6 +76,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -102,6 +103,7 @@ fun GalleryTab(vm: AppViewModel) {
     val saving by vm.saving.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
+    val savedIds by vm.savedIds.collectAsStateWithLifecycle()
     var selecting by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var confirm by remember { mutableStateOf(false) }
@@ -173,6 +175,7 @@ fun GalleryTab(vm: AppViewModel) {
                     Cell(
                         vm = vm,
                         file = f,
+                        saved = vm.savedKey(f) in savedIds,
                         selecting = selecting,
                         selected = f.id in selected,
                         onClick = {
@@ -225,6 +228,7 @@ private val HOUR: DateTimeFormatter = DateTimeFormatter.ofLocalizedTime(FormatSt
 private fun Cell(
     vm: AppViewModel,
     file: MediaFile,
+    saved: Boolean,
     selecting: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
@@ -253,6 +257,15 @@ private fun Cell(
             }
             Spacer(Modifier.weight(1f))
             file.time?.let { Text(it.format(HOUR), color = Color.White, style = MaterialTheme.typography.labelSmall) }
+        }
+        if (saved) {
+            Icon(
+                painterResource(R.drawable.ic_download),
+                stringResource(R.string.file_saved),
+                tint = Color.White,
+                modifier = Modifier.align(Alignment.TopStart).padding(6.dp).size(20.dp)
+                    .background(Color.Black.copy(alpha = 0.5f), CircleShape).padding(2.dp),
+            )
         }
         if (selecting) {
             val mark = Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp)

@@ -33,6 +33,7 @@ import android.graphics.Bitmap
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import it.allard.huntcam.camera.Alert
@@ -122,6 +123,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _sound = MutableStateFlow(false)
     val sound: StateFlow<Boolean> = _sound.asStateFlow()
+
+    /* Files of this camera already saved to the phone, marked in the gallery. */
+    private val savedFiles = app.getSharedPreferences("saved_files", Application.MODE_PRIVATE)
+    private val _savedIds = MutableStateFlow<Set<String>>(emptySet())
+    val savedIds: StateFlow<Set<String>> = _savedIds.asStateFlow()
+
+    /** A file's key among saved ones: cameras reuse names after a format, so the time too. */
+    fun savedKey(f: MediaFile) = "${f.id}@${f.time}"
+
+    private fun markSaved(f: MediaFile) {
+        val address = target?.device?.address ?: return
+        _savedIds.value = _savedIds.value + savedKey(f)
+        savedFiles.edit { putStringSet(address, _savedIds.value) }
+    }
 
     /** The gallery shows only photos or only videos, or everything when null. */
     private val _filter = MutableStateFlow<MediaKind?>(null)
@@ -252,6 +267,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _recording.value = false
         _recordingSince.value = null
         _media.value = null
+        _savedIds.value = savedFiles.getStringSet(found.device.address, null).orEmpty().toSet()
         _settings.value = null
         _sound.value = false
         _status.value = null
@@ -660,6 +676,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     try {
                         transfer.withLock { save(cam, f) { pct -> _saving.value = Saving(f.name, pct) } }
                         AppLog.i(TAG, "saved ${f.name}")
+                        markSaved(f)
                     } catch (e: IOException) {
                         AppLog.w(TAG, "save ${f.name}", e)
                         error = app.getString(R.string.err_download, f.name, e.message)
