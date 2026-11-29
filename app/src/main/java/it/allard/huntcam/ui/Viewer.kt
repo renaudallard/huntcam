@@ -239,9 +239,10 @@ private fun Video(file: File?) {
             }
         },
         update = { v ->
-            if (file != null && v.tag != file) {
+            if (v.tag != file) {
                 v.tag = file
-                v.setVideoPath(file.path)
+                // Moving on to another video: the last one stops while it loads.
+                if (file != null) v.setVideoPath(file.path) else v.stopPlayback()
             }
         },
         onRelease = { it.stopPlayback() },
