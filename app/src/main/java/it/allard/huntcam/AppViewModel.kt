@@ -500,7 +500,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val b = frameGrabber?.invoke() ?: return false
         val name = captureName(cam, "jpg")
         publish(name, photo = true) { b.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
-        cam.takePhoto()
+        // Some cameras also take one on their card: that is only asked for.
+        try {
+            cam.takePhoto()
+        } catch (e: IOException) {
+            AppLog.w(TAG, "photo on the card", e)
+        }
         _message.value = getApplication<Application>().getString(R.string.saved, name)
         return true
     }
