@@ -33,6 +33,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -56,6 +57,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -98,10 +100,12 @@ fun GalleryTab(vm: AppViewModel) {
     val media by vm.media.collectAsStateWithLifecycle()
     val saving by vm.saving.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
+    val filter by vm.filter.collectAsStateWithLifecycle()
     var selecting by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var confirm by remember { mutableStateOf(false) }
-    val files = media.orEmpty()
+    val all = media.orEmpty()
+    val files = all.filter { filter == null || it.kind == filter }
     val chosen = files.filter { it.id in selected }
     val days = remember(files) { files.groupBy { it.time?.toLocalDate() } }
 
@@ -143,6 +147,14 @@ fun GalleryTab(vm: AppViewModel) {
                 IconButton(onClick = vm::openGallery, enabled = !busy) {
                     Icon(Icons.Filled.Refresh, stringResource(R.string.refresh))
                 }
+            }
+        }
+        if (all.isNotEmpty() && !selecting) {
+            Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(null to R.string.filter_all, MediaKind.PHOTO to R.string.filter_photos, MediaKind.VIDEO to R.string.filter_videos)
+                    .forEach { (k, label) ->
+                        FilterChip(selected = filter == k, onClick = { vm.setFilter(k) }, label = { Text(stringResource(label)) })
+                    }
             }
         }
         SavingBar(saving)

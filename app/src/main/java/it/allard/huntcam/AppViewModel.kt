@@ -123,6 +123,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _sound = MutableStateFlow(false)
     val sound: StateFlow<Boolean> = _sound.asStateFlow()
 
+    /** The gallery shows only photos or only videos, or everything when null. */
+    private val _filter = MutableStateFlow<MediaKind?>(null)
+    val filter: StateFlow<MediaKind?> = _filter.asStateFlow()
+
+    fun setFilter(kind: MediaKind?) {
+        _filter.value = kind
+    }
+
     private val _settings = MutableStateFlow<List<Setting>?>(null)
     val settings: StateFlow<List<Setting>?> = _settings.asStateFlow()
 
@@ -597,7 +605,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Open the file [step] places away in the gallery's order, if there is one. */
     fun viewNext(step: Int) {
-        val list = _media.value ?: return
+        val list = _media.value?.filter { f -> _filter.value.let { it == null || f.kind == it } } ?: return
         val i = list.indexOfFirst { it.id == _preview.value?.file?.id }
         if (i < 0) return
         list.getOrNull(i + step)?.let(::view)

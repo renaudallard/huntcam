@@ -205,6 +205,9 @@
     <string name="err_setting">The camera refused the change</string>
     <string name="stop_recording_first">Stop recording first</string>
     <string name="try_again">Try again</string>
+    <string name="filter_all">All</string>
+    <string name="filter_photos">Photos</string>
+    <string name="filter_videos">Videos</string>
     <string name="previous">Previous</string>
     <string name="next">Next</string>
     <string name="rename">Rename</string>
