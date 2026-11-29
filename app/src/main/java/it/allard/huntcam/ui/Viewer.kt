@@ -198,9 +198,12 @@ private fun Loading(percent: Int) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Photo(file: File) {
+    var unreadable by remember(file) { mutableStateOf(false) }
     val img by produceState<ImageBitmap?>(null, file) {
         value = withContext(Dispatchers.IO) { decodeScaled(file, PHOTO_PX) }
+        unreadable = value == null
     }
+    if (unreadable) return Text(stringResource(R.string.photo_unreadable), color = Hint)
     var scale by remember(file) { mutableFloatStateOf(1f) }
     var offset by remember(file) { mutableStateOf(Offset.Zero) }
     val zoom = rememberTransformableState { z, pan, _ ->
