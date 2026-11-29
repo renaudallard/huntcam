@@ -89,6 +89,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var connectJob: Job? = null
     private var reconnects = 0
     private var target: FoundCamera? = null
+    // By savedKey: a name comes back after a format or a delete, for another picture.
     private val thumbs = HashMap<String, ImageBitmap>()
     private val shotTimes = HashMap<String, LocalDateTime>()
 
@@ -668,13 +669,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     suspend fun thumbnail(file: MediaFile): ImageBitmap? {
-        thumbs[file.id]?.let { return it }
+        thumbs[savedKey(file)]?.let { return it }
         val cam = _camera.value ?: return null
         // Not while the camera changes mode for the gallery.
         _busy.first { !it }
         val bytes = cam.thumbnail(file) ?: return null
         val img = withContext(Dispatchers.Default) { decodeScaled(bytes, THUMB_PX) } ?: return null
-        thumbs[file.id] = img
+        thumbs[savedKey(file)] = img
         // The newest picture shows on the camera's card at home.
         val address = target?.device?.address
         if (address != null && file.id == _media.value?.firstOrNull()?.id) {
@@ -692,9 +693,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The time read from the file itself, else the one from the listing. */
     suspend fun captureTime(file: MediaFile): LocalDateTime? {
-        shotTimes[file.id]?.let { return it }
+        shotTimes[savedKey(file)]?.let { return it }
         val t = _camera.value?.captureTime(file) ?: return file.time
-        shotTimes[file.id] = t
+        shotTimes[savedKey(file)] = t
         return t
     }
 
