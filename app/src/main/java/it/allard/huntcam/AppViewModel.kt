@@ -294,6 +294,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun connect(found: FoundCamera, auto: Boolean) {
         AppLog.i(TAG, "connect ${found.brand} ${found.name} ${found.device.address} rssi ${found.rssi} auto $auto")
+        // The last camera's recording is kept even when this one cannot start.
+        _camera.value?.let(::keepPhoneRecording)
         if (!preflight()) return
         if (!auto) reconnects = 0
         connectJob?.cancel()
@@ -434,8 +436,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun leave() {
         val cam = _camera.value ?: return
         AppLog.i(TAG, "leave ${cam.name} while ${cam.state.value}")
-        // A recording on the phone is kept, not lost with the link.
-        if (phoneRecording != null) viewModelScope.launch { recordOnPhone(cam, false) }
+        keepPhoneRecording(cam)
         connectJob?.cancel()
         // An unknown signal (0) would read as a strong one, so only pass on a real one.
         justLeft = target?.takeIf { it.rssi != 0 }?.let { it.device.address to it.rssi }
@@ -517,15 +518,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private var phoneRecording: File? = null
 
-    /* The live stream into a file in the cache, published as a video when it stops. */
+    /*
+     * The live stream into a file in the cache, published as a video when it
+     * stops. The phone's recording is what matters: the copy some cameras
+     * also make on their card is only asked for.
+     */
     private suspend fun recordOnPhone(cam: Camera, on: Boolean) {
         if (on) {
+            if (phoneRecording != null) return
             val f = File(getApplication<Application>().cacheDir, captureName(cam, "mp4"))
             cam.startPhoneRecording(f)
             phoneRecording = f
-            cam.setRecording(true)
             _recording.value = true
             _recordingSince.value = System.currentTimeMillis()
+            try {
+                cam.setRecording(true)
+            } catch (e: IOException) {
+                AppLog.w(TAG, "record on the card", e)
+            }
             return
         }
         _recording.value = false
@@ -533,12 +543,31 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val f = phoneRecording ?: return
         phoneRecording = null
         try {
-            cam.setRecording(false)
-            if (!cam.stopPhoneRecording()) return fail(R.string.err_record)
+            // Before anything that waits, so a link closing meanwhile cannot lose it.
+            val ok = cam.stopPhoneRecording()
+            try {
+                cam.setRecording(false)
+            } catch (e: IOException) {
+                AppLog.w(TAG, "stop recording on the card", e)
+            }
+            if (!ok) return fail(R.string.err_record)
             publish(f.name, photo = false) { o -> f.inputStream().use { it.copyTo(o) } }
             _message.value = getApplication<Application>().getString(R.string.saved, f.name)
         } finally {
             f.delete()
+        }
+    }
+
+    /* A recording on the phone is kept, not lost with the link. */
+    private fun keepPhoneRecording(cam: Camera) {
+        if (phoneRecording == null) return
+        viewModelScope.launch {
+            try {
+                recordOnPhone(cam, false)
+            } catch (e: IOException) {
+                AppLog.w(TAG, "phone recording", e)
+                fail(R.string.err_record)
+            }
         }
     }
 
@@ -834,6 +863,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        // Too late to publish a recording: at least let go of its writer.
+        if (phoneRecording != null) _camera.value?.stopPhoneRecording()
+        phoneRecording?.delete()
         _camera.value?.close()
     }
 
