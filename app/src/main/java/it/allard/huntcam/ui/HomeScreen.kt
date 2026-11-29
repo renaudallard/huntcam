@@ -104,6 +104,7 @@ fun HomeScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit, onAdd: (
     val pictures by vm.pictures.collectAsStateWithLifecycle()
     var forgetting by remember { mutableStateOf<SavedCamera?>(null) }
     var renaming by remember { mutableStateOf<SavedCamera?>(null) }
+    var details by remember { mutableStateOf<SavedCamera?>(null) }
     if (granted) {
         DisposableEffect(Unit) {
             vm.watchNearby()
@@ -150,6 +151,7 @@ fun HomeScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit, onAdd: (
                             onOpen = { vm.connect(cam) },
                             onForget = { forgetting = cam },
                             onRename = { renaming = cam },
+                            onDetails = { details = cam },
                         )
                     }
                 }
@@ -170,6 +172,7 @@ fun HomeScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit, onAdd: (
             dismissButton = { TextButton(onClick = { forgetting = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+    details?.let { cam -> DetailsDialog(cam) { details = null } }
     renaming?.let { cam ->
         var text by rememberSaveable(stateSaver = TextFieldValue.Saver) {
             mutableStateOf(TextFieldValue(cam.title, TextRange(cam.title.length)))
@@ -197,6 +200,37 @@ fun HomeScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit, onAdd: (
 }
 
 private const val MAX_ALIAS = 30
+
+/** What HuntCam knew of a camera when it last connected, without connecting. */
+@Composable
+private fun DetailsDialog(cam: SavedCamera, onDismiss: () -> Unit) {
+    val s = cam.status
+    val rows = listOfNotNull(
+        stringResource(R.string.status_model) to cam.model.ifEmpty { null },
+        stringResource(R.string.status_firmware) to cam.firmware.ifEmpty { null },
+        stringResource(R.string.status_address) to cam.address,
+        stringResource(if (s?.spare != null) R.string.status_main_battery else R.string.status_battery) to batteryText(s, labelled = true),
+        spareText(s)?.let { stringResource(R.string.status_spare) to it },
+        stringResource(R.string.status_storage) to storageText(s),
+        stringResource(R.string.status_temperature) to temperatureText(s),
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(cam.title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (cam.lastConnected > 0) Hint(stringResource(R.string.details_as_of, whenText(cam.lastConnected)))
+                rows.forEach { (label, value) ->
+                    Row {
+                        Text(label, Modifier.weight(1f))
+                        Text(value ?: stringResource(R.string.unknown), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
+    )
+}
 
 /** Centered glyph, text and a green action, for empty and permission states. */
 @Composable
@@ -239,6 +273,7 @@ private fun CameraCard(
     onOpen: () -> Unit,
     onForget: () -> Unit,
     onRename: () -> Unit,
+    onDetails: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     Card(
@@ -266,6 +301,13 @@ private fun CameraCard(
                             Icon(Icons.Filled.MoreVert, stringResource(R.string.more))
                         }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.details)) },
+                                onClick = {
+                                    menu = false
+                                    onDetails()
+                                },
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.rename)) },
                                 onClick = {
