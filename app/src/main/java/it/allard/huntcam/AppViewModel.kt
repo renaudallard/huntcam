@@ -443,7 +443,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         closeView()
         viewModelScope.launch {
             cam.disconnect()
-            _camera.value = null
+            // Unless another camera was opened meanwhile, from Try again.
+            if (_camera.value === cam) _camera.value = null
         }
     }
 
