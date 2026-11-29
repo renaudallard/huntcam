@@ -210,6 +210,9 @@
     <string name="err_open">Could not open %1$s: %2$s</string>
     <string name="err_delete">The camera did not delete the file</string>
     <string name="err_setting">The camera refused the change</string>
+    <string name="err_wifi_off">Wi-Fi is off: turn it on to reach the camera</string>
+    <string name="warn_location_off">Location is off, the camera may not be found</string>
+    <string name="warn_vpn">A VPN is on, it may keep the camera unreachable</string>
     <string name="stop_recording_first">Stop recording first</string>
     <string name="try_again">Try again</string>
     <string name="file_saved">Saved to the phone</string>

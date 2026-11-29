@@ -30,6 +30,10 @@ package it.allard.huntcam
 import android.app.Application
 import android.content.ContentValues
 import android.graphics.Bitmap
+import android.location.LocationManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.compose.ui.graphics.ImageBitmap
@@ -262,6 +266,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun connect(found: FoundCamera) = connect(found, auto = false)
 
+    /*
+     * What the cameras' apps check first. Without Wi-Fi nothing can work;
+     * location off or a VPN may get in the way, so they only warn.
+     */
+    private fun preflight(): Boolean {
+        val app = getApplication<Application>()
+        val wifi = app.getSystemService(WifiManager::class.java)
+        if (wifi != null && !wifi.isWifiEnabled) {
+            fail(R.string.err_wifi_off)
+            return false
+        }
+        val location = app.getSystemService(LocationManager::class.java)
+        val cm = app.getSystemService(ConnectivityManager::class.java)
+        val vpn = cm?.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+        when {
+            location != null && !location.isLocationEnabled -> fail(R.string.warn_location_off)
+            vpn -> fail(R.string.warn_vpn)
+        }
+        return true
+    }
+
     /** Connect again to the camera of the screen, after a failure. */
     fun retry() {
         target?.let { connect(it) }
@@ -269,6 +294,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun connect(found: FoundCamera, auto: Boolean) {
         AppLog.i(TAG, "connect ${found.brand} ${found.name} ${found.device.address} rssi ${found.rssi} auto $auto")
+        if (!preflight()) return
         if (!auto) reconnects = 0
         connectJob?.cancel()
         stopScan()
