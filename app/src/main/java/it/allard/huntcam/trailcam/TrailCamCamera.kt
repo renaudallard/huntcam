@@ -243,6 +243,7 @@ class TrailCamCamera(
         ArLink.onEvent = null
         val h = handle
         handle = -1
+        streaming = false
         if (h >= 0) ArLink.logout(h)
         wifi?.release()
         wifi = null
@@ -282,7 +283,11 @@ class TrailCamCamera(
     override fun stopPhoneRecording(): Boolean {
         val w = ArLink.recorder ?: return false
         ArLink.recorder = null
-        scope.launch { audio() }
+        scope.launch {
+            audio()
+            // Kept streaming for the recording after live view went away.
+            if (ArLink.sink == null) stopAv()
+        }
         return try {
             w.close()
             AppLog.i(TAG, "recorded ${w.videoFrames} frames")
@@ -295,10 +300,15 @@ class TrailCamCamera(
 
     override fun liveUrl(mode: CaptureMode): String? = null
 
+    /* The camera streams from 258 to 259; a phone recording may keep it going without live view. */
+    private var streaming = false
+
     override suspend fun startFrames(sink: FrameSink) {
         ArLink.resetFrameLog()
         ArLink.sink = sink
+        if (streaming) return
         cmd(CMD_START_AV)
+        streaming = true
     }
 
     override val hasLiveSound = true
@@ -337,12 +347,17 @@ class TrailCamCamera(
 
     override suspend fun stopFrames() {
         ArLink.sink = null
-        if (handle >= 0) {
-            try {
-                cmd(CMD_STOP_AV)
-            } catch (e: IOException) {
-                AppLog.w(TAG, "stop live", e)
-            }
+        // A phone recording goes on in another tab or in the background.
+        if (ArLink.recorder == null) stopAv()
+    }
+
+    private suspend fun stopAv() {
+        streaming = false
+        if (handle < 0) return
+        try {
+            cmd(CMD_STOP_AV)
+        } catch (e: IOException) {
+            AppLog.w(TAG, "stop live", e)
         }
     }
 
