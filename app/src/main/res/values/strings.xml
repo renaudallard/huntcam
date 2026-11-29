@@ -89,6 +89,10 @@
     <string name="select_all">All</string>
     <string name="select_none">None</string>
     <string name="file_selected">Selected</string>
+    <plurals name="err_delete">
+        <item quantity="one">The camera did not delete the file</item>
+        <item quantity="other">The camera did not delete %1$d files</item>
+    </plurals>
     <plurals name="selected_count">
         <item quantity="one">%1$d selected</item>
         <item quantity="other">%1$d selected</item>
@@ -212,7 +216,6 @@
     <string name="err_record">The camera refused to record</string>
     <string name="err_download">Could not save %1$s: %2$s</string>
     <string name="err_open">Could not open %1$s: %2$s</string>
-    <string name="err_delete">The camera did not delete the file</string>
     <string name="err_setting">The camera refused the change</string>
     <string name="err_wifi_off">Wi-Fi is off: turn it on to reach the camera</string>
     <string name="warn_location_off">Location is off, the camera may not be found</string>

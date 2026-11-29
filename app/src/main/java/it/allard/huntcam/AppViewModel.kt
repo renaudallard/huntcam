@@ -819,13 +819,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun delete(files: List<MediaFile>) = command {
         val gone = HashSet<String>()
         for (f in files) {
-            val ok = it.delete(f)
+            // A camera that stopped answering ends the loop, but must not
+            // hide that the files before it are gone.
+            val ok = try {
+                it.delete(f)
+            } catch (e: IOException) {
+                AppLog.w(TAG, "delete ${f.name}", e)
+                break
+            }
             AppLog.i(TAG, "delete ${f.name}: ${if (ok) "ok" else "refused"}")
             if (ok) gone += f.id
         }
         _media.update { list -> list?.filterNot { f -> f.id in gone } }
         if (_preview.value?.file?.id in gone) closeView()
-        if (gone.size < files.size) fail(R.string.err_delete)
+        val left = files.size - gone.size
+        if (left > 0) {
+            _message.value = getApplication<Application>().resources.getQuantityString(R.plurals.err_delete, left, left)
+        }
     }
 
     fun messageShown() {
