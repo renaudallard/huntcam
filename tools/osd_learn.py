@@ -12,6 +12,9 @@ added by hand, since a warm room never shows one.
 
 SUFFIX is what follows the time on screen with spaces removed, ℃ written
 c and the degree sign o, e.g. 17c62oFWT03 for "17℃ 62℉ WT03".
+
+Times are read in this machine's time zone: set TZ to the phone's when
+they differ, e.g. TZ=Europe/Brussels.
 """
 
 import base64
