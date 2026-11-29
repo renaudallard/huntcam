@@ -28,9 +28,12 @@
 package it.allard.huntcam
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -46,25 +49,50 @@ class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
     private var granted by mutableStateOf(false)
 
+    /* Refused for good: Android shows no dialog any more, only the app's settings can grant. */
+    private var refused = false
+
     private val ask = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         granted = hasPermissions()
+        refused = !granted && PERMISSIONS.none { p ->
+            checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED && shouldShowRequestPermissionRationale(p)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         granted = hasPermissions()
+        refused = savedInstanceState?.getBoolean(REFUSED) == true
         setContent {
             HuntCamTheme {
-                HuntCamApp(vm, granted) { ask.launch(PERMISSIONS) }
+                HuntCamApp(vm, granted, ::grant)
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(REFUSED, refused)
+    }
+
+    // Back from the settings, maybe with the permissions given there.
+    override fun onResume() {
+        super.onResume()
+        granted = hasPermissions()
+    }
+
+    private fun grant() {
+        if (!refused) return ask.launch(PERMISSIONS)
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
     }
 
     private fun hasPermissions() =
         PERMISSIONS.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
     private companion object {
+        const val REFUSED = "refused"
+
         // Before Android 13, nearby Wi-Fi access goes through the location permission.
         val PERMISSIONS = arrayOf(
             Manifest.permission.BLUETOOTH_SCAN,
