@@ -49,11 +49,19 @@ fun brandName(b: Brand): String = stringResource(
     },
 )
 
+/** "Battery 80%" on its own, as on the home cards; with [labelled], just "80%" next to a Battery label. */
 @Composable
-fun batteryText(s: CameraStatus?): String? {
+fun batteryText(s: CameraStatus?, labelled: Boolean = false): String? {
     // Some cameras say they charge without telling the level.
     val pct = s?.batteryPercent ?: return if (s?.charging == true) stringResource(R.string.charging) else null
-    return stringResource(if (s.charging == true) R.string.battery_charging else R.string.battery, pct)
+    val charging = s.charging == true
+    val res = when {
+        labelled && charging -> R.string.level_charging
+        labelled -> R.string.level
+        charging -> R.string.battery_charging
+        else -> R.string.battery
+    }
+    return stringResource(res, pct)
 }
 
 @Composable

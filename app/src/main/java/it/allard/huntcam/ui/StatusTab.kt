@@ -73,7 +73,7 @@ fun StatusTab(vm: AppViewModel, info: CameraInfo) {
             val rows = listOf(
                 R.string.status_model to info.model.ifEmpty { null },
                 R.string.status_firmware to info.firmware.ifEmpty { null },
-                R.string.status_battery to batteryText(status),
+                R.string.status_battery to batteryText(status, labelled = true),
                 R.string.status_storage to storageText(status),
                 R.string.status_temperature to temperatureText(status),
             )

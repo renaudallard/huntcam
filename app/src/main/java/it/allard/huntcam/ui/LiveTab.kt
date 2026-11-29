@@ -109,7 +109,7 @@ fun LiveTab(vm: AppViewModel, cam: Camera, onFullScreen: () -> Unit) {
             Column(Modifier.padding(16.dp)) {
                 Text(stringResource(R.string.tab_status), fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
-                Fact(stringResource(R.string.status_battery), batteryText(status))
+                Fact(stringResource(R.string.status_battery), batteryText(status, labelled = true))
                 Fact(stringResource(R.string.status_storage), storageText(status))
                 Fact(stringResource(R.string.status_temperature), temperatureText(status))
             }
