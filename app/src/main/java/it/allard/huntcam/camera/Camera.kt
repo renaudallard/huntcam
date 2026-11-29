@@ -29,6 +29,7 @@ package it.allard.huntcam.camera
 
 import kotlinx.coroutines.flow.Flow
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import java.io.OutputStream
@@ -147,6 +148,9 @@ sealed interface RecordingEvent {
     /** Stopped, by the user, at the set length, or because [cardFull]. */
     data class Stopped(val cardFull: Boolean) : RecordingEvent
 }
+
+/** The camera could not shoot: its SD card is missing, or [full]. */
+class CardException(val full: Boolean) : IOException(if (full) "SD card full" else "no SD card")
 
 /** A camera's access point. */
 data class WifiDetails(val ssid: String, val passphrase: String)

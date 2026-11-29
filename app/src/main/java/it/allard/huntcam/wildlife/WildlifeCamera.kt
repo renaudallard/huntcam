@@ -40,6 +40,7 @@ import it.allard.huntcam.camera.CameraState.Step
 import it.allard.huntcam.camera.CameraStatus
 import it.allard.huntcam.camera.CameraWifi
 import it.allard.huntcam.camera.CaptureMode
+import it.allard.huntcam.camera.CardException
 import it.allard.huntcam.camera.EXIF_HEAD_BYTES
 import it.allard.huntcam.camera.GattLink
 import it.allard.huntcam.camera.MediaFile
@@ -400,9 +401,18 @@ class WildlifeCamera(
         else -> value.toIntOrNull() != null && http.ok(key, par = value)
     }
 
-    override suspend fun takePhoto(): Boolean = http.ok("1001")
+    override suspend fun takePhoto(): Boolean = shot("1001")
 
-    override suspend fun setRecording(on: Boolean): Boolean = http.ok("2001", par = if (on) "1" else "0")
+    override suspend fun setRecording(on: Boolean): Boolean = shot("2001", if (on) "1" else "0")
+
+    // The camera's app tells a missing (-23) or full (-11) card apart.
+    private suspend fun shot(cmd: String, par: String? = null): Boolean =
+        when (statusOf(http.command(cmd, par), cmd)) {
+            0 -> true
+            CARD_MISSING -> throw CardException(full = false)
+            CARD_FULL -> throw CardException(full = true)
+            else -> false
+        }
 
     override fun liveUrl(mode: CaptureMode): String = if (mode == CaptureMode.PHOTO) livePhoto else liveVideo
 
@@ -521,6 +531,8 @@ class WildlifeCamera(
         const val MODE_PHOTO = 0
         const val MODE_VIDEO = 1
         const val MODE_PLAYBACK = 2
+        const val CARD_MISSING = -23
+        const val CARD_FULL = -11
         const val PUSH_PORT = 3333
         const val LOW_BATTERY = 10
         const val PUSH_CONNECT_MS = 5_000

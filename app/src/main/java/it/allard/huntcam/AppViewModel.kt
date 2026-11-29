@@ -50,6 +50,7 @@ import it.allard.huntcam.camera.CameraScanner
 import it.allard.huntcam.camera.CameraState
 import it.allard.huntcam.camera.CameraStatus
 import it.allard.huntcam.camera.CaptureMode
+import it.allard.huntcam.camera.CardException
 import it.allard.huntcam.camera.FoundCamera
 import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
@@ -500,6 +501,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     // The photo too, so nothing queued meanwhile changes the mode under it.
                     exclusive { (_mode.value == CaptureMode.PHOTO || applyMode(cam, CaptureMode.PHOTO)) && cam.takePhoto() }
                 }
+            } catch (e: CardException) {
+                return@launch fail(cardText(e))
             } catch (e: IOException) {
                 AppLog.w(TAG, "photo", e)
                 false
@@ -553,7 +556,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 return@command fail(R.string.err_mode)
             }
             if (on) _mode.value = CaptureMode.VIDEO
-            val ok = it.setRecording(on)
+            val ok = try {
+                it.setRecording(on)
+            } catch (e: CardException) {
+                return@command fail(cardText(e))
+            }
             AppLog.i(TAG, "record $on: ${if (ok) "ok" else "refused"}")
             if (ok) {
                 _recording.value = on
@@ -563,6 +570,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    private fun cardText(e: CardException) = if (e.full) R.string.err_card_full else R.string.err_no_card
 
     /*
      * The camera's word on its recording beats ours: it stops at its set

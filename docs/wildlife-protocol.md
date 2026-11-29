@@ -61,7 +61,7 @@ Novatek style XML:
 | cmd | Meaning |
 |---|---|
 | 1001 | take photo |
-| 2001 | record, `par` 1 start, 0 stop |
+| 2001 | record, `par` 1 start, 0 stop; like 1001, Status -23 means no SD card and -11 a full one |
 | 3001 | mode, `par` 0 photo, 1 video, 2 playback/menu |
 | 3005 | set date, `str` `YYYY-MM-DD` |
 | 3006 | set time, `str` `HH:MM:SS` |
