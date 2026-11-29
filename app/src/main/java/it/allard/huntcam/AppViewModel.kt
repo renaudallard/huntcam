@@ -29,11 +29,13 @@ package it.allard.huntcam
 
 import android.app.Application
 import android.content.ContentValues
+import android.graphics.Bitmap
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import it.allard.huntcam.camera.Brand
 import it.allard.huntcam.camera.Camera
 import it.allard.huntcam.camera.CameraInfo
 import it.allard.huntcam.camera.CameraScanner
@@ -43,6 +45,7 @@ import it.allard.huntcam.camera.CaptureMode
 import it.allard.huntcam.camera.FoundCamera
 import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
+import it.allard.huntcam.wildlife.OsdReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -211,6 +214,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _recordingSince.value = null
         _media.value = null
         _status.value = null
+        printedTemperature = null
         closeView()
         thumbs.clear()
         shotTimes.clear()
@@ -240,16 +244,39 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         storeSaved(listOf(cam) + _saved.value.filterNot { it.address == cam.address })
     }
 
+    /** Temperature read from the live picture, for cameras that only print it there. */
+    private var printedTemperature: Int? = null
+
+    /** The bottom of the live picture: Wildlife cameras print their temperature there. */
+    fun liveBottom(b: Bitmap) {
+        if (target?.brand != Brand.WILDLIFE) return
+        val address = target?.device?.address ?: return
+        viewModelScope.launch {
+            val t = withContext(Dispatchers.Default) {
+                val px = IntArray(b.width * b.height)
+                b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
+                OsdReader.temperature(px, b.width, b.height)
+            } ?: return@launch
+            if (t == printedTemperature || target?.device?.address != address) return@launch
+            printedTemperature = t
+            AppLog.i(TAG, "printed temperature $t °C")
+            val s = (_status.value ?: CameraStatus()).copy(temperatureC = t)
+            _status.value = s
+            storeSaved(_saved.value.map { if (it.address == address) it.copy(status = s) else it })
+        }
+    }
+
     fun refreshStatus() {
         val cam = _camera.value ?: return
         val address = target?.device?.address ?: return
         viewModelScope.launch {
-            val s = try {
+            val read = try {
                 cam.status()
             } catch (e: IOException) {
                 AppLog.w(TAG, "status", e)
                 return@launch
             }
+            val s = read.copy(temperatureC = read.temperatureC ?: printedTemperature)
             AppLog.i(TAG, "status $s")
             _status.value = s
             storeSaved(_saved.value.map { if (it.address == address) it.copy(status = s) else it })

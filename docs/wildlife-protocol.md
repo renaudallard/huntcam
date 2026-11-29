@@ -116,4 +116,12 @@ HTTP 3019 answers a `Value` (0 on a WT03S at 90 %) that the camera's
 app ignores.
 
 No command reports the temperature. The camera only prints it on its
-pictures, and its app does not show it either.
+pictures and live view, as in `2026/11/29 14:34:27  17℃  62℉  WT03`;
+its app shows nothing but that picture. HuntCam copies the bottom fifth
+of the live picture every 5 s and reads the text: the longest run of
+bright rows, cut into glyphs at dark columns (pieces 1 pixel apart are
+one glyph, and a degree sign touching a digit is cut off), each glyph
+scaled by the line height into a 16x16 cell and matched to templates
+learnt from 90 WT03S frames by `tools/osd_learn.py`. A reading counts
+only when °C and °F agree. The minus sign never showed in a warm room,
+so its template is drawn by hand and unverified.
