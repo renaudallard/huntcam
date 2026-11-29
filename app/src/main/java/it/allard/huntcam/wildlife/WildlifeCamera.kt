@@ -239,7 +239,7 @@ class WildlifeCamera(
         if (code.equals(codes.getString(key, null), ignoreCase = true)) return
         val answer = CompletableDeferred<String>()
         codeAnswer = answer
-        set(CameraState.NeedCode)
+        set(CameraState.NeedCode())
         val typed = answer.await()
         codeAnswer = null
         if (!typed.equals(code, ignoreCase = true)) throw IOException("wrong access code")

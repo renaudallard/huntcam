@@ -48,6 +48,9 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 
+/** The camera refused the login password. */
+internal class WrongPasswordException : IOException("wrong camera password")
+
 /**
  * TrailCam Go's ArLink protocol over a PPPP session: login, JSON commands
  * matched to their replies by sequence number, thumbnails, downloads,
@@ -159,7 +162,7 @@ internal object ArLink {
             l.session.write(CH_COMMAND, commandMessage(json.toString(), s))
             val err = withTimeoutOrNull(maxOf(left(), COMMAND_TIMEOUT_MS)) { result.await() }
                 ?: throw IOException("camera did not answer the login")
-            if (err == -2) throw IOException("wrong camera password")
+            if (err == -2) throw WrongPasswordException()
             if (err != 0) throw IOException("login failed ($err)")
         } catch (e: Exception) {
             if (link === l) logout(l.handle) else l.close()

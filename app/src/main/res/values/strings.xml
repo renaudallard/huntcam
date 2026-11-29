@@ -42,6 +42,8 @@
     <string name="connect_failed">Could not connect: %1$s</string>
     <string name="code_title">Camera access code</string>
     <string name="code_label">4 digits</string>
+    <string name="password_title">Camera password</string>
+    <string name="password_label">As set in TrailCam Go</string>
 
     <!-- Camera -->
     <string name="disconnect">Disconnect</string>

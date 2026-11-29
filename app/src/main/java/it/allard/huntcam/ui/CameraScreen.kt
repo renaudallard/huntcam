@@ -73,6 +73,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -212,7 +214,7 @@ private fun ConnectView(vm: AppViewModel, cam: Camera, state: CameraState) {
                         Text(stringResource(R.string.back))
                     }
                 }
-                is CameraState.Connecting, CameraState.NeedCode, CameraState.Idle -> {
+                is CameraState.Connecting, is CameraState.NeedCode, CameraState.Idle -> {
                     CircularProgressIndicator()
                     Spacer(Modifier.height(16.dp))
                     Text(stringResource(stepText(state)), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -223,7 +225,7 @@ private fun ConnectView(vm: AppViewModel, cam: Camera, state: CameraState) {
             }
         }
     }
-    if (state == CameraState.NeedCode) CodeDialog(onCode = vm::submitCode, onCancel = vm::leave)
+    if (state is CameraState.NeedCode) CodeDialog(state.password, onCode = vm::submitCode, onCancel = vm::leave)
 }
 
 private fun stepText(state: CameraState): Int = when ((state as? CameraState.Connecting)?.step) {
@@ -235,22 +237,27 @@ private fun stepText(state: CameraState): Int = when ((state as? CameraState.Con
 }
 
 @Composable
-private fun CodeDialog(onCode: (String) -> Unit, onCancel: () -> Unit) {
+private fun CodeDialog(password: Boolean, onCode: (String) -> Unit, onCancel: () -> Unit) {
     var code by rememberSaveable { mutableStateOf("") }
+    // TrailCam passwords are free text, up to 63 bytes; Wildlife codes are 4 digits.
+    val max = if (password) 63 else 4
     AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text(stringResource(R.string.code_title)) },
+        title = { Text(stringResource(if (password) R.string.password_title else R.string.code_title)) },
         text = {
             OutlinedTextField(
                 value = code,
-                onValueChange = { v -> if (v.length <= 4 && v.all(Char::isDigit)) code = v },
-                label = { Text(stringResource(R.string.code_label)) },
+                onValueChange = { v -> if (v.length <= max && (password || v.all(Char::isDigit))) code = v },
+                label = { Text(stringResource(if (password) R.string.password_label else R.string.code_label)) },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (password) KeyboardType.Password else KeyboardType.NumberPassword,
+                ),
             )
         },
         confirmButton = {
-            TextButton(onClick = { onCode(code) }, enabled = code.length == 4) {
+            TextButton(onClick = { onCode(code) }, enabled = if (password) code.isNotEmpty() else code.length == 4) {
                 Text(stringResource(R.string.ok))
             }
         },

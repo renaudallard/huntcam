@@ -132,7 +132,8 @@ data class CameraInfo(
 sealed interface CameraState {
     data object Idle : CameraState
     data class Connecting(val step: Step) : CameraState
-    data object NeedCode : CameraState
+    /** The camera wants a 4 digit access code, or with [password] its password. */
+    data class NeedCode(val password: Boolean = false) : CameraState
     data class Connected(val info: CameraInfo) : CameraState
     data class Failed(val reason: String) : CameraState
     data object Disconnected : CameraState

@@ -29,6 +29,7 @@ package it.allard.huntcam.trailcam
 
 import android.bluetooth.BluetoothDevice
 import android.content.Context
+import androidx.core.content.edit
 import it.allard.huntcam.AppLog
 import it.allard.huntcam.camera.Camera
 import it.allard.huntcam.camera.CameraInfo
@@ -80,6 +81,11 @@ class TrailCamCamera(
     @Volatile
     private var handle = -1
 
+    private val passwords = context.getSharedPreferences("trailcam_passwords", Context.MODE_PRIVATE)
+
+    @Volatile
+    private var passwordAnswer: CompletableDeferred<String>? = null
+
     override suspend fun connect() {
         try {
             set(CameraState.Connecting(Step.BLUETOOTH))
@@ -92,7 +98,7 @@ class TrailCamCamera(
 
             set(CameraState.Connecting(Step.SYNC))
             ArLink.onDisconnect = { h -> if (h == handle) onLinkLost() }
-            handle = ArLink.login(LAN_UID, PASSWORD, LOGIN_TIMEOUT_S)
+            handle = login()
             val info = ArLink.command(handle, JSONObject().put("cmdId", CMD_GET_INFO))
             set(
                 CameraState.Connected(
@@ -123,7 +129,33 @@ class TrailCamCamera(
         _state.value = s
     }
 
-    override fun submitCode(code: String) {}
+    /*
+     * The password is admin unless the user changed it in TrailCam Go. When
+     * the camera refuses it, ask for it and keep what works for next time.
+     */
+    private suspend fun login(): Int {
+        val key = device.address
+        var password = passwords.getString(key, null) ?: PASSWORD
+        while (true) {
+            try {
+                val h = ArLink.login(LAN_UID, password, LOGIN_TIMEOUT_S)
+                if (password != passwords.getString(key, PASSWORD)) passwords.edit { putString(key, password) }
+                return h
+            } catch (_: WrongPasswordException) {
+                AppLog.w(TAG, "camera refused the password, asking")
+                val answer = CompletableDeferred<String>()
+                passwordAnswer = answer
+                set(CameraState.NeedCode(password = true))
+                password = answer.await()
+                passwordAnswer = null
+                set(CameraState.Connecting(Step.SYNC))
+            }
+        }
+    }
+
+    override fun submitCode(code: String) {
+        passwordAnswer?.complete(code)
+    }
 
     private fun onLinkLost() {
         AppLog.w(TAG, "link lost while ${_state.value}")
