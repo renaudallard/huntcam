@@ -30,6 +30,7 @@ package it.allard.huntcam.trailcam
 
 import it.allard.huntcam.AppLog
 import it.allard.huntcam.camera.FrameSink
+import it.allard.huntcam.camera.Mp4Writer
 import it.allard.huntcam.camera.VideoFrame
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -95,6 +96,10 @@ internal object ArLink {
 
     @Volatile
     var sink: FrameSink? = null
+
+    /** Gets the live frames too while recording on the phone. */
+    @Volatile
+    var recorder: Mp4Writer? = null
 
     @Volatile
     var onDisconnect: ((Int) -> Unit)? = null
@@ -440,9 +445,15 @@ internal object ArLink {
             if (f.videoLen == 0 || !f.key) return
             l.needKey = false
         }
+        val rec = recorder
+        if (rec != null && f.audioLen > 0) {
+            val at = AvFrame.AV_DATA + f.videoLen
+            rec.audio(m.copyOfRange(at, at + f.audioLen), f.audioLen, f.timestamp / 1000)
+        }
         if (f.videoLen == 0) return
         val video = m.copyOfRange(AvFrame.AV_DATA, AvFrame.AV_DATA + f.videoLen)
         val hevc = sniffHevc(video, video.size, f.hevcFlag)
+        rec?.video(video, video.size, hevc, f.key, f.width, f.height, f.timestamp / 1000)
         // The first frames and every 300th show what the camera really sends.
         if (framesSeen++ % 300 == 0) {
             AppLog.i(

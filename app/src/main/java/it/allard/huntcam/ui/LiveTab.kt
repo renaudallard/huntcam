@@ -129,7 +129,7 @@ private fun Player(vm: AppViewModel, cam: Camera, modifier: Modifier) {
             CircularProgressIndicator(color = Color.White)
         } else {
             val url = cam.liveUrl(mode)
-            if (url != null) LiveVideo(url, Modifier.fillMaxSize(), vm::liveBottom) else FrameVideo(cam, Modifier.fillMaxSize())
+            if (url != null) LiveVideo(url, Modifier.fillMaxSize(), vm::liveBottom) else FrameVideo(cam, Modifier.fillMaxSize(), vm::setFrameGrabber)
         }
         since?.let { RecBadge(it, Modifier.align(Alignment.TopStart).padding(12.dp)) }
     }

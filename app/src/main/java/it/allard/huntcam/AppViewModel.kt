@@ -47,6 +47,7 @@ import it.allard.huntcam.camera.FoundCamera
 import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
 import it.allard.huntcam.camera.Setting
+import it.allard.huntcam.ui.FrameGrabber
 import it.allard.huntcam.wildlife.OsdReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -63,7 +64,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 
 /** This list with the first element matching [same] replaced by [item], or [item] appended. */
 internal fun <T> List<T>.replaceOrAppend(item: T, same: (T) -> Boolean): List<T> {
@@ -352,6 +355,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun leave() {
         val cam = _camera.value ?: return
         AppLog.i(TAG, "leave ${cam.name} while ${cam.state.value}")
+        // A recording on the phone is kept, not lost with the link.
+        if (phoneRecording != null) viewModelScope.launch { recordOnPhone(cam, false) }
         connectJob?.cancel()
         // An unknown signal (0) would read as a strong one, so only pass on a real one.
         justLeft = target?.takeIf { it.rssi != 0 }?.let { it.device.address to it.rssi }
@@ -368,7 +373,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (_busy.value) return
         viewModelScope.launch {
             val ok = try {
-                (_mode.value == CaptureMode.PHOTO || switchMode(cam, CaptureMode.PHOTO)) && cam.takePhoto()
+                if (cam.capturesOnPhone) {
+                    snapOnPhone(cam)
+                } else {
+                    (_mode.value == CaptureMode.PHOTO || switchMode(cam, CaptureMode.PHOTO)) && cam.takePhoto()
+                }
             } catch (e: IOException) {
                 AppLog.w(TAG, "photo", e)
                 false
@@ -378,9 +387,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Copies the live picture, set by the live view while it shows. */
+    private var frameGrabber: FrameGrabber? = null
+
+    fun setFrameGrabber(g: FrameGrabber?) {
+        frameGrabber = g
+    }
+
+    private suspend fun snapOnPhone(cam: Camera): Boolean {
+        val b = frameGrabber?.invoke() ?: return false
+        val name = captureName(cam, "jpg")
+        publish(name, photo = true) { b.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
+        cam.takePhoto()
+        _message.value = getApplication<Application>().getString(R.string.saved, name)
+        return true
+    }
+
+    private fun captureName(cam: Camera, ext: String) =
+        "${cam.name}_${LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))}.$ext"
+
     /** Start or stop recording, switching to video mode first when needed. */
     fun toggleRecord() {
         val on = !_recording.value
+        val cam = _camera.value ?: return
+        if (cam.capturesOnPhone) return command { recordOnPhone(it, on) }
         command {
             if (on && _mode.value != CaptureMode.VIDEO && !it.setMode(CaptureMode.VIDEO)) {
                 return@command fail(R.string.err_mode)
@@ -394,6 +424,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 fail(R.string.err_record)
             }
+        }
+    }
+
+    private var phoneRecording: File? = null
+
+    /* The live stream into a file in the cache, published as a video when it stops. */
+    private suspend fun recordOnPhone(cam: Camera, on: Boolean) {
+        if (on) {
+            val f = File(getApplication<Application>().cacheDir, captureName(cam, "mp4"))
+            cam.startPhoneRecording(f)
+            phoneRecording = f
+            cam.setRecording(true)
+            _recording.value = true
+            _recordingSince.value = System.currentTimeMillis()
+            return
+        }
+        _recording.value = false
+        _recordingSince.value = null
+        val f = phoneRecording ?: return
+        phoneRecording = null
+        try {
+            cam.setRecording(false)
+            if (!cam.stopPhoneRecording()) return fail(R.string.err_record)
+            publish(f.name, photo = false) { o -> f.inputStream().use { it.copyTo(o) } }
+            _message.value = getApplication<Application>().getString(R.string.saved, f.name)
+        } finally {
+            f.delete()
         }
     }
 
@@ -627,10 +684,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun save(cam: Camera, file: MediaFile, progress: (Int) -> Unit) = withContext(Dispatchers.IO) {
-        val photo = file.kind == MediaKind.PHOTO
+        // The copy made for the viewer saves a second transfer.
+        val cached = _preview.value?.takeIf { it.file.id == file.id }?.local
+        publish(file.name, file.kind == MediaKind.PHOTO) { o ->
+            if (cached != null) cached.inputStream().use { it.copyTo(o) } else cam.download(file, o, progress)
+        }
+    }
+
+    /** Write a file into Pictures/HuntCam or Movies/HuntCam through MediaStore. */
+    private suspend fun publish(name: String, photo: Boolean, write: suspend (OutputStream) -> Unit) = withContext(Dispatchers.IO) {
         val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)
-            put(MediaStore.MediaColumns.MIME_TYPE, mimeOf(file.name, photo))
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, mimeOf(name, photo))
             put(
                 MediaStore.MediaColumns.RELATIVE_PATH,
                 (if (photo) Environment.DIRECTORY_PICTURES else Environment.DIRECTORY_MOVIES) + "/HuntCam",
@@ -643,14 +708,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         }
         val resolver = getApplication<Application>().contentResolver
-        val uri = resolver.insert(collection, values) ?: throw IOException("cannot create ${file.name}")
+        val uri = resolver.insert(collection, values) ?: throw IOException("cannot create $name")
         try {
-            val out = resolver.openOutputStream(uri) ?: throw IOException("cannot open ${file.name}")
-            // The copy made for the viewer saves a second transfer.
-            val cached = _preview.value?.takeIf { it.file.id == file.id }?.local
-            out.use { o ->
-                if (cached != null) cached.inputStream().use { it.copyTo(o) } else cam.download(file, o, progress)
-            }
+            val out = resolver.openOutputStream(uri) ?: throw IOException("cannot open $name")
+            out.use { write(it) }
             values.clear()
             values.put(MediaStore.MediaColumns.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
@@ -667,6 +728,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         const val SCAN_MS = 40_000L
         const val MAX_RECONNECTS = 2
+        const val JPEG_QUALITY = 95
         const val NEARBY_TICK_MS = 5_000L
         const val NEARBY_FORGET_MS = 20_000L
         const val TAG = "ui"

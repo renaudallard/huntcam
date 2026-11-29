@@ -28,10 +28,6 @@
 package it.allard.huntcam.ui
 
 import android.graphics.Bitmap
-import android.graphics.Rect
-import android.os.Handler
-import android.os.Looper
-import android.view.PixelCopy
 import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
@@ -48,9 +44,7 @@ import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.suspendCancellableCoroutine
 import org.videolan.libvlc.util.VLCVideoLayout
-import kotlin.coroutines.resume
 
 /**
  * Plays [url] with libVLC, set up like the Wildlife app's preview. With
@@ -93,7 +87,7 @@ fun LiveVideo(url: String, modifier: Modifier = Modifier, onBottom: ((Bitmap) ->
             while (true) {
                 delay(BOTTOM_EVERY_MS)
                 val surface = layout[0]?.let(::findSurface) ?: continue
-                copyBottom(surface)?.let(onBottom)
+                copySurface(surface, top = 0.8f)?.let(onBottom)
             }
         }
     }
@@ -116,17 +110,5 @@ private fun findSurface(v: View): SurfaceView? {
     return null
 }
 
-/** The bottom fifth of the surface at its own size, or null before the first frame. */
-private suspend fun copyBottom(v: SurfaceView): Bitmap? {
-    val r = v.holder.surfaceFrame
-    if (r.width() <= 0 || r.height() < 5 || !v.holder.surface.isValid) return null
-    val src = Rect(0, r.height() * 4 / 5, r.width(), r.height())
-    val b = Bitmap.createBitmap(src.width(), src.height(), Bitmap.Config.ARGB_8888)
-    return suspendCancellableCoroutine { k ->
-        PixelCopy.request(v, src, b, { result -> k.resume(if (result == PixelCopy.SUCCESS) b else null) }, MAIN)
-    }
-}
-
-private val MAIN = Handler(Looper.getMainLooper())
 private const val BOTTOM_EVERY_MS = 5_000L
 private const val TAG = "live"

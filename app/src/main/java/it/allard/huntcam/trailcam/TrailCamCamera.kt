@@ -85,6 +85,8 @@ class TrailCamCamera(
     @Volatile
     private var handle = -1
 
+    private var model = ""
+
     private val passwords = context.getSharedPreferences("trailcam_passwords", Context.MODE_PRIVATE)
 
     @Volatile
@@ -105,6 +107,7 @@ class TrailCamCamera(
             ArLink.onEvent = ::onEvent
             handle = login()
             val info = ArLink.command(handle, JSONObject().put("cmdId", CMD_GET_INFO))
+            model = info.optString("modelName")
             set(
                 CameraState.Connected(
                     CameraInfo(
@@ -211,14 +214,38 @@ class TrailCamCamera(
     /* The camera captures with dedicated commands, so the mode only drives the screen. */
     override suspend fun setMode(mode: CaptureMode): Boolean = true
 
+    /*
+     * TrailCam Go snaps and records on the phone; only two models also get
+     * the camera to shoot onto its card, and so they do here.
+     */
+    override val capturesOnPhone = true
+
     override suspend fun takePhoto(): Boolean {
-        cmd(CMD_SNAP)
+        if (model in CAMERA_SIDE) cmd(CMD_SNAP)
         return true
     }
 
     override suspend fun setRecording(on: Boolean): Boolean {
+        if (model !in CAMERA_SIDE) return true
         if (on) cmd(CMD_RECORD, JSONObject().put("recordFileDurationS", RECORD_S)) else cmd(CMD_STOP_RECORD)
         return true
+    }
+
+    override fun startPhoneRecording(file: File) {
+        ArLink.recorder = Mp4Writer(file)
+    }
+
+    override fun stopPhoneRecording(): Boolean {
+        val w = ArLink.recorder ?: return false
+        ArLink.recorder = null
+        return try {
+            w.close()
+            AppLog.i(TAG, "recorded ${w.videoFrames} frames")
+            true
+        } catch (e: IOException) {
+            AppLog.w(TAG, "recording", e)
+            false
+        }
     }
 
     override fun liveUrl(mode: CaptureMode): String? = null
@@ -411,6 +438,9 @@ class TrailCamCamera(
         const val CMD_LIST = 768
         const val CMD_DELETE = 773
         const val RECORD_S = 60
+
+        // Models TrailCam Go also has shoot onto their card.
+        val CAMERA_SIDE = setOf("PH830WY", "SV-TCQW")
 
         // A video save fails when this long passes without a new frame.
         const val STALL_MS = 30_000L

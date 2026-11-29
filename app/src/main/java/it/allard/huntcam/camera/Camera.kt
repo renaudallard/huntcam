@@ -28,6 +28,7 @@
 package it.allard.huntcam.camera
 
 import kotlinx.coroutines.flow.Flow
+import java.io.File
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import java.io.OutputStream
@@ -49,6 +50,18 @@ interface Camera {
 
     /** Drop the link without telling the camera. */
     fun close()
+
+    /**
+     * Snap and record keep what live view shows on the phone, as TrailCam
+     * Go does for most of its cameras, rather than the camera's own files.
+     */
+    val capturesOnPhone: Boolean get() = false
+
+    /** Record the live stream into [file] until [stopPhoneRecording]. */
+    fun startPhoneRecording(file: File) {}
+
+    /** Finish the recording; false when nothing usable was recorded. */
+    fun stopPhoneRecording(): Boolean = false
 
     suspend fun setMode(mode: CaptureMode): Boolean
     suspend fun takePhoto(): Boolean

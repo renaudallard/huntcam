@@ -51,13 +51,21 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 
-/** Live view for cameras that push encoded frames: MediaCodec onto a SurfaceView. */
+/**
+ * Live view for cameras that push encoded frames: MediaCodec onto a
+ * SurfaceView. [onGrabber] gets a way to copy the picture while shown.
+ */
 @Composable
-fun FrameVideo(cam: Camera, modifier: Modifier = Modifier) {
+fun FrameVideo(cam: Camera, modifier: Modifier = Modifier, onGrabber: (FrameGrabber?) -> Unit = {}) {
     var surface by remember { mutableStateOf<Surface?>(null) }
+    val view = remember { arrayOfNulls<SurfaceView>(1) }
+    DisposableEffect(Unit) {
+        onGrabber { view[0]?.let { copySurface(it) } }
+        onDispose { onGrabber(null) }
+    }
     AndroidView(
         factory = { ctx ->
-            SurfaceView(ctx).apply {
+            SurfaceView(ctx).also { view[0] = it }.apply {
                 holder.addCallback(object : SurfaceHolder.Callback {
                     override fun surfaceCreated(h: SurfaceHolder) {
                         surface = h.surface

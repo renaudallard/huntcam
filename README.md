@@ -42,7 +42,9 @@ TrailCam Go's ArLink messages, which TrailCam Go does in a native
 library. HuntCam implements the protocol itself, so TrailCam Go is not
 needed; `docs/arlink-protocol.md` describes it. HuntCam logs in with the
 default password, admin; if it was changed in TrailCam Go, HuntCam asks
-for it once and remembers it for that camera.
+for it once and remembers it for that camera. As in TrailCam Go, snap
+and record keep what live view shows: the picture goes to
+`Pictures/HuntCam`, the live stream to `Movies/HuntCam`.
 
 ## Logs
 
