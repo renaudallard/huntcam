@@ -49,6 +49,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -57,6 +58,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -69,6 +71,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,6 +82,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -201,8 +205,9 @@ fun GalleryTab(vm: AppViewModel) {
     }
 
     if (confirm) {
-        DeleteDialog(chosen.size, onCancel = { confirm = false }) {
-            vm.delete(chosen)
+        // Everything on the card: formatting it is quicker, as TrailCam Go offers.
+        DeleteDialog(chosen.size, offerFormat = chosen.size == all.size, onCancel = { confirm = false }) { format ->
+            if (format) vm.formatCard() else vm.delete(chosen)
             confirm = false
             stopSelecting()
         }
@@ -337,12 +342,26 @@ fun DeletingBar(deleting: Pair<Int, Int>?, onCancel: () -> Unit) {
 }
 
 @Composable
-fun DeleteDialog(count: Int, onCancel: () -> Unit, onDelete: () -> Unit) {
+fun DeleteDialog(count: Int, offerFormat: Boolean = false, onCancel: () -> Unit, onDelete: (format: Boolean) -> Unit) {
+    var format by rememberSaveable { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text(stringResource(R.string.delete_title)) },
-        text = { Text(pluralStringResource(R.plurals.delete_body, count, count)) },
-        confirmButton = { TextButton(onClick = onDelete) { Text(stringResource(R.string.delete)) } },
+        text = {
+            Column {
+                Text(pluralStringResource(R.plurals.delete_body, count, count))
+                if (offerFormat) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 8.dp).toggleable(format, role = Role.Checkbox) { format = it },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = format, onCheckedChange = null)
+                        Text(stringResource(R.string.delete_by_format))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onDelete(offerFormat && format) }) { Text(stringResource(R.string.delete)) } },
         dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) } },
     )
 }

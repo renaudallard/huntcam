@@ -403,6 +403,8 @@ class WildlifeCamera(
         else -> value.toIntOrNull() != null && http.ok(key, par = value)
     }
 
+    override suspend fun formatCard(): Boolean = http.ok(SET_FORMAT, par = "1", timeoutMs = ACTION_TIMEOUT_MS)
+
     override suspend fun takePhoto(): Boolean = shot("1001")
 
     override suspend fun setRecording(on: Boolean): Boolean = shot("2001", if (on) "1" else "0")

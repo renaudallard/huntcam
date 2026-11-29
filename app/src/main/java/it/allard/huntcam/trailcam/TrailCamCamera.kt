@@ -371,6 +371,8 @@ class TrailCamCamera(
 
     override suspend fun status(): CameraStatus = deviceStatus(cmd(CMD_GET_INFO))
 
+    override suspend fun formatCard(): Boolean = cmd(CMD_FORMAT).optInt("formatRet", -1) == 0
+
     /* The camera says whether it takes firmware over Wi-Fi; a WT09 does not. */
     @Volatile
     private var otaSupported = false
@@ -446,7 +448,7 @@ class TrailCamCamera(
     /* A refusal comes back as an IOException from the link: report it as false. */
     override suspend fun changeSetting(key: String, value: String): Boolean = try {
         when (key) {
-            TC_FORMAT -> cmd(CMD_FORMAT).optInt("formatRet", -1) == 0
+            TC_FORMAT -> formatCard()
             TC_RESET -> cmd(CMD_RESET).let { true }
             TC_SYNC -> cmd(CMD_SET_INFO, JSONObject().put("utcTime", localSeconds())).let { true }
             TC_APP_PASSWORD -> changePassword(value)

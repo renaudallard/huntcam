@@ -93,6 +93,8 @@
         <item quantity="one">Delete stopped, %1$d file deleted</item>
         <item quantity="other">Delete stopped, %1$d files deleted</item>
     </plurals>
+    <string name="delete_by_format">Format the card instead: quicker, and it erases everything on it</string>
+    <string name="err_format">The camera did not format the card</string>
     <string name="deleting">Deleting %1$d of %2$d…</string>
     <plurals name="err_delete">
         <item quantity="one">The camera did not delete the file</item>

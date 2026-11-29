@@ -124,6 +124,9 @@ interface Camera {
 
     suspend fun delete(file: MediaFile): Boolean
 
+    /** Erase the SD card; true when the camera says it is done. */
+    suspend fun formatCard(): Boolean
+
     /** The camera takes a firmware image over Wi-Fi, see [updateFirmware]. */
     val canUpdateFirmware: Boolean get() = false
 

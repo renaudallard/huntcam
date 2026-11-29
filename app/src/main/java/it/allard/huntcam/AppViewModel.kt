@@ -1066,6 +1066,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Erase the whole card instead of deleting its files one by one. */
+    fun formatCard() = command { cam ->
+        AppLog.i(TAG, "format the card")
+        if (!cam.formatCard()) return@command fail(R.string.err_format)
+        _media.value = emptyList()
+        closeView()
+        refreshStatus()
+    }
+
     /** Stop a delete between two files; the ones already gone stay gone. */
     fun cancelDelete() {
         deleteJob?.cancel()
