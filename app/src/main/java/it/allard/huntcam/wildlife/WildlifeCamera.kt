@@ -320,8 +320,10 @@ class WildlifeCamera(
     override suspend fun disconnect() {
         heartbeat?.cancel()
         if (_state.value is CameraState.Connected) {
-            // 9018 turns the camera's Wi-Fi off. Its app tries five times.
+            // 9018 turns the camera's Wi-Fi off. Its app tries five times;
+            // once the Wi-Fi is gone they would go out on another network.
             for (i in 0 until 5) {
+                if (_state.value !is CameraState.Connected) break
                 val off = try {
                     http.ok("9018")
                 } catch (_: IOException) {
