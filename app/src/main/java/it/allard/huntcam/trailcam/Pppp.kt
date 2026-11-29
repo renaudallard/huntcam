@@ -45,6 +45,7 @@ import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.SocketAddress
 import java.net.SocketTimeoutException
+import java.util.Locale
 import kotlin.coroutines.coroutineContext
 
 /*
@@ -85,7 +86,7 @@ internal data class Did(val prefix: String, val serial: Int, val check: String) 
         return b
     }
 
-    override fun toString() = "%s-%06d-%s".format(prefix, serial, check)
+    override fun toString() = "%s-%06d-%s".format(Locale.ROOT, prefix, serial, check)
 
     companion object {
         const val DID_BYTES = 20

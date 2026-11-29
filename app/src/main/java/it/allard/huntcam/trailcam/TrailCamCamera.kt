@@ -68,6 +68,7 @@ import java.io.IOException
 import java.io.OutputStream
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.util.Locale
 
 /**
  * A Wi-Fi camera driven by the TrailCam Go app: woken over BLE, then
@@ -540,7 +541,7 @@ class TrailCamCamera(
             val ms = o.optLong("durationMs", 0L)
             return MediaFile(
                 id = "$type/$dir/$num",
-                name = "%03d_%04d.%s".format(dir, num, EXT[type]),
+                name = "%03d_%04d.%s".format(Locale.ROOT, dir, num, EXT[type]),
                 kind = if (type == 0) MediaKind.PHOTO else MediaKind.VIDEO,
                 size = if (type == 0 || ms <= 0) "" else "${(ms + 500) / 1000} s",
                 time = time,
