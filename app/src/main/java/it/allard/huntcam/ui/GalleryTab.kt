@@ -87,6 +87,7 @@ import it.allard.huntcam.AppViewModel
 import it.allard.huntcam.R
 import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
+import it.allard.huntcam.camera.TimeStyle
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -246,6 +247,9 @@ private fun Cell(
         ) {
             if (file.kind == MediaKind.VIDEO) {
                 Icon(Icons.Filled.PlayArrow, stringResource(R.string.kind_video), tint = Color.White, modifier = Modifier.size(16.dp))
+                file.seconds?.let {
+                    Text(timeText(it, TimeStyle.MIN_SEC), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                }
             }
             Spacer(Modifier.weight(1f))
             file.time?.let { Text(it.format(HOUR), color = Color.White, style = MaterialTheme.typography.labelSmall) }

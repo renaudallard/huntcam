@@ -500,6 +500,7 @@ class TrailCamCamera(
                 kind = if (type == 0) MediaKind.PHOTO else MediaKind.VIDEO,
                 size = if (type == 0 || ms <= 0) "" else "${(ms + 500) / 1000} s",
                 time = time,
+                seconds = if (type == 0 || ms <= 0) null else ((ms + 500) / 1000).toInt(),
             )
         }
 

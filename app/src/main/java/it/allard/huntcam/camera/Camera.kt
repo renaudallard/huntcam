@@ -142,6 +142,8 @@ data class MediaFile(
     val kind: MediaKind,
     val size: String,
     val time: LocalDateTime?,
+    /** A video's length in seconds, when the listing tells it. */
+    val seconds: Int? = null,
 )
 
 /** What a camera reports about itself; null is unknown. */
