@@ -29,7 +29,10 @@ package it.allard.huntcam.trailcam
 
 import it.allard.huntcam.AppLog
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 import java.io.Closeable
 import java.io.IOException
@@ -455,7 +458,25 @@ internal class PpppSession(
             timeoutMs: Long,
             onLost: (String) -> Unit,
             targets: List<SocketAddress> = broadcastTargets(),
-        ): PpppSession = withContext(Dispatchers.IO) {
+        ): PpppSession {
+            // Not cancelled from outside: a session made just as the caller is
+            // cancelled would be dropped unclosed. The loop checks [job] itself.
+            val job = coroutineContext.job
+            val session = withContext(Dispatchers.IO + NonCancellable) { search(did, timeoutMs, onLost, targets, job) }
+            if (!job.isActive) {
+                session.close()
+                job.ensureActive()
+            }
+            return session
+        }
+
+        private fun search(
+            did: Did,
+            timeoutMs: Long,
+            onLost: (String) -> Unit,
+            targets: List<SocketAddress>,
+            job: Job,
+        ): PpppSession {
             val socket = DatagramSocket()
             try {
                 socket.broadcast = true
@@ -468,7 +489,7 @@ internal class PpppSession(
                 val deadline = now() + timeoutMs
                 var lastSearch = 0L
                 while (now() < deadline) {
-                    coroutineContext.ensureActive()
+                    job.ensureActive()
                     if (now() - lastSearch >= SEARCH_EVERY_MS) {
                         lastSearch = now()
                         for (t in targets) {
@@ -498,7 +519,7 @@ internal class PpppSession(
                         socket.send(DatagramPacket(ppppPacket(MSG_PUNCH, id), HEADER + id.size, p.socketAddress))
                     } else {
                         AppLog.i(TAG, "connected to $did at ${p.socketAddress}")
-                        return@withContext PpppSession(socket, p.socketAddress, onLost)
+                        return PpppSession(socket, p.socketAddress, onLost)
                     }
                 }
                 throw IOException("camera $did not found")

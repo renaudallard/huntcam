@@ -149,8 +149,14 @@ internal object ArLink {
             if (left() <= 0) throw IOException("camera did not answer the login")
             // Until the login is under way, a dropped session is only a retry.
             val s = PpppSession.connect(did, left(), onLost = { why -> if (link === l) lost(l, why) })
-            val ack = withTimeoutOrNull(minOf(ACK_TIMEOUT_MS, left())) {
-                runInterruptible(Dispatchers.IO) { s.input(CH_COMMAND).readExactly(ACK.size) }
+            val ack = try {
+                withTimeoutOrNull(minOf(ACK_TIMEOUT_MS, left())) {
+                    runInterruptible(Dispatchers.IO) { s.input(CH_COMMAND).readExactly(ACK.size) }
+                }
+            } catch (e: Exception) {
+                // Cancelled or dropped: nothing else knows of this session yet.
+                s.close()
+                throw e
             }
             if (ack != null && ack.contentEquals(ACK)) {
                 l.session = s
