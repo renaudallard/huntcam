@@ -80,6 +80,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -238,7 +239,11 @@ private fun Cell(
     Box(
         Modifier.padding(2.dp).aspectRatio(1f).clip(RoundedCornerShape(6.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .semantics { contentDescription = file.name }
+            .semantics {
+                contentDescription = file.name
+                // Read out for every cell while choosing, not only the chosen ones.
+                if (selecting) this.selected = selected
+            }
             .combinedClickable(onLongClick = onLongClick, onClick = onClick),
     ) {
         img?.let {
