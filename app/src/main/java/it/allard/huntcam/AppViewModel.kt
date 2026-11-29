@@ -484,7 +484,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (cam.capturesOnPhone) {
                     snapOnPhone(cam)
                 } else {
-                    (_mode.value == CaptureMode.PHOTO || switchMode(cam, CaptureMode.PHOTO)) && cam.takePhoto()
+                    // The photo too, so nothing queued meanwhile changes the mode under it.
+                    exclusive { (_mode.value == CaptureMode.PHOTO || applyMode(cam, CaptureMode.PHOTO)) && cam.takePhoto() }
                 }
             } catch (e: IOException) {
                 AppLog.w(TAG, "photo", e)
@@ -603,9 +604,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
-
-    /* A mode change with the live view paused, as the camera's app does. */
-    private suspend fun switchMode(cam: Camera, mode: CaptureMode): Boolean = exclusive { applyMode(cam, mode) }
 
     private suspend fun applyMode(cam: Camera, mode: CaptureMode): Boolean {
         val ok = cam.setMode(mode)
