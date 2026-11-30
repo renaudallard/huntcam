@@ -313,7 +313,7 @@
     <string name="err_download">No se ha podido guardar %1$s: %2$s</string>
     <string name="err_open">No se ha podido abrir %1$s: %2$s</string>
     <string name="err_setting">La cámara ha rechazado el cambio</string>
-    <string name="err_wifi_off">El Wi-Fi está desactivado: actívalo para llegar a la cámara</string>
+    <string name="err_wifi_off">El Wi-Fi está desactivado: actívalo para acceder a la cámara</string>
     <string name="warn_location_off">La ubicación está desactivada, puede que no se encuentre la cámara</string>
     <string name="warn_vpn">Hay una VPN activa, puede que la cámara no sea accesible</string>
     <string name="stop_recording_first">Detén primero la grabación</string>
