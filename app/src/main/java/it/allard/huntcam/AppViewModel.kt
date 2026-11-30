@@ -393,7 +393,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _camera.value?.takeIf { _home.value && it.state.value is CameraState.Connected }?.let { old ->
             viewModelScope.launch { old.disconnect() }
         }
-        _home.value = false
+        // A reconnection leaves the user where they are.
+        if (!auto) _home.value = false
         if (!auto) reconnects = 0
         connectJob?.cancel()
         saveJob?.cancel()

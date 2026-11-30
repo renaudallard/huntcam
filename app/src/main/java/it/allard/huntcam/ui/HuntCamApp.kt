@@ -61,7 +61,7 @@ fun HuntCamApp(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit) {
     }
     // Once a camera opens, leaving it goes back home.
     LaunchedEffect(camera) {
-        if (camera != null) page = Page.HOME
+        if (camera != null && !home) page = Page.HOME
     }
     // Each screen has its own scaffold and insets. The camera screen shows
     // the snackbar itself, above its tab bar or its buttons.
