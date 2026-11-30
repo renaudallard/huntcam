@@ -412,6 +412,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         connectJob?.cancel()
         saveJob?.cancel()
         deleteJob?.cancel()
+        // A firmware file picked for the last camera is not offered to this one.
+        _firmwareFile.value = null
         stopScan()
         stopWatching()
         val cam = found.open(getApplication(), viewModelScope)
@@ -627,6 +629,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         connectJob?.cancel()
         saveJob?.cancel()
         deleteJob?.cancel()
+        _firmwareFile.value = null
         _openTab.value = null
         // An unknown signal (0) would read as a strong one, so only pass on a real one.
         justLeft = target?.takeIf { it.rssi != 0 }?.let { it.device.address to it.rssi }
@@ -826,6 +829,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var firmwareJob: Job? = null
 
     fun pickFirmware(uri: Uri) {
+        val cam = _camera.value ?: return
         viewModelScope.launch {
             val app = getApplication<Application>()
             val file = withContext(Dispatchers.IO) {
@@ -851,6 +855,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     null
                 }
             }
+            // Read for a camera left meanwhile.
+            if (_camera.value !== cam) return@launch
             when {
                 file == null -> fail(R.string.firmware_unreadable)
                 file.image.isEmpty() || file.image.size > FIRMWARE_MAX -> fail(R.string.firmware_bad_size)
