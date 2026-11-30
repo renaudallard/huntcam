@@ -779,7 +779,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             is RecordingEvent.Stopped -> {
                 if (_night.value) {
                     // The camera stopped at its video length: go on, or clean up on a full card.
-                    if (e.cardFull) queue(::endNight) else queue { if (_night.value) it.setRecording(true) }
+                    if (e.cardFull) queue(::endNight) else queue(::relightNight)
                 } else if (phoneRecording == null) {
                     _recording.value = false
                     _recordingSince.value = null
@@ -817,6 +817,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _night.value = true
             _recording.value = true
         }
+    }
+
+    /* The camera stopped at its video length: record again, or end night view when it will not. */
+    private suspend fun relightNight(cam: Camera) {
+        if (!_night.value) return
+        val ok = try {
+            cam.setRecording(true)
+        } catch (e: IOException) {
+            AppLog.w(TAG, "night view again", e)
+            false
+        }
+        if (ok) return
+        endNight(cam)
+        fail(R.string.err_record)
     }
 
     /* [force] for a camera left behind, whose night view the screen no longer shows. */
