@@ -331,18 +331,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Connect to a remembered camera, by its address, or go back to it if it is the one connected; then show [tab]. */
     fun connect(saved: SavedCamera, tab: CameraTab? = null) {
-        _openTab.value = tab
         if (isConnected(saved, _camera.value)) {
+            _openTab.value = tab
             _home.value = false
             return
         }
         val device = scanner.device(saved.address) ?: return fail(R.string.err_bluetooth_off)
         connect(FoundCamera(device, saved.name, saved.brand, _nearby.value[saved.address] ?: 0))
+        // Only for the connection this started: it is dropped on leaving.
+        if (_camera.value != null && target?.device?.address == saved.address) _openTab.value = tab
     }
 
     /** A camera found by a scan, with the name the user gave it, if any. */
     fun connect(found: FoundCamera, alias: String = "") {
         newAlias = alias
+        _openTab.value = null
         connect(found, auto = false)
     }
 
@@ -596,6 +599,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         keepPhoneRecording(cam)
         connectJob?.cancel()
         saveJob?.cancel()
+        _openTab.value = null
         // An unknown signal (0) would read as a strong one, so only pass on a real one.
         justLeft = target?.takeIf { it.rssi != 0 }?.let { it.device.address to it.rssi }
         closeView()
