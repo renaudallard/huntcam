@@ -34,7 +34,7 @@
     <string name="step_sync">Ustawianie zegara kamery…</string>
     <string name="step_code">Oczekiwanie na kod dostępu…</string>
     <string name="step_password">Oczekiwanie na hasło kamery…</string>
-    <string name="connect_failed">Nie można połączyć: %1$s</string>
+    <string name="connect_failed">Nie można się połączyć: %1$s</string>
     <string name="code_title">Kod dostępu kamery</string>
     <string name="code_label">4 cyfry</string>
     <string name="password_title">Hasło kamery</string>
@@ -76,7 +76,7 @@
     <string name="help_wifi_title">Gdy nie udaje się połączyć z Wi-Fi</string>
     <string name="help_wifi">Ekran błędu pokazuje nazwę sieci i hasło kamery: połącz się z nią w ustawieniach Wi-Fi telefonu, a potem kliknij Spróbuj ponownie.</string>
     <string name="help_log_title">Nadal nie działa</string>
-    <string name="help_log">HuntCam zapisuje w dzienniku, co robi z kamerami, a hasła Wi-Fi i kody zastępuje gwiazdkami. Udostępnij dziennik z menu ekranu głównego osobie, która pomaga.</string>
+    <string name="help_log">HuntCam zapisuje w dzienniku, co robi z kamerami, a hasła Wi-Fi i kody zastępuje gwiazdkami. Udostępnij dziennik z menu ekranu głównego osobie, która ci pomaga.</string>
     <string name="about">O aplikacji</string>
     <string name="about_text">Jedna aplikacja do fotopułapek, z których każda wymagałaby inaczej własnej aplikacji producenta: kamer Wildlife Cam i TrailCam Go. https://github.com/renaudallard/huntcam</string>
     <string name="about_license">Licencja BSD 2-Clause. Podgląd na żywo korzysta z libVLC na licencji LGPL 2.1.</string>
@@ -346,7 +346,7 @@
     <string name="previous">Poprzedni</string>
     <string name="next">Następny</string>
     <string name="rename">Zmień nazwę</string>
-    <string name="rename_hint">Puste, aby użyć własnej nazwy: %1$s</string>
+    <string name="rename_hint">Puste, aby użyć nazwy domyślnej: %1$s</string>
     <string name="sound_on">Dźwięk włączony</string>
     <string name="sound_off">Dźwięk wyłączony</string>
     <string name="alert_battery_low">Niski poziom baterii kamery</string>
