@@ -205,7 +205,7 @@
         <item quantity="many">%d снимков</item>
         <item quantity="other">%d снимка</item>
     </plurals>
-    <string name="set_record_time">Длина видео</string>
+    <string name="set_record_time">Длительность видео</string>
     <string name="set_record_audio">Запись звука</string>
     <string name="set_loop_recording">Циклическая запись</string>
     <string name="set_pir_interval">Интервал PIR</string>
@@ -226,14 +226,14 @@
     <string name="set_timer_start">Начало периода %1$d</string>
     <string name="set_timer_end">Конец периода %1$d</string>
     <string name="set_time_format">Формат времени</string>
-    <string name="set_12h">12 часов</string>
-    <string name="set_24h">24 часа</string>
+    <string name="set_12h">12-часовой</string>
+    <string name="set_24h">24-часовой</string>
     <string name="set_date_stamp">Отметка даты</string>
     <string name="set_camera_name">Имя камеры</string>
     <string name="set_camera_name_hint">До 12 букв и цифр</string>
-    <string name="set_wifi_off">Отключать Wi-Fi через</string>
+    <string name="set_wifi_off">Автоотключение Wi-Fi</string>
     <plurals name="set_minutes">
-        <item quantity="one">%d минуту</item>
+        <item quantity="one">%d минута</item>
         <item quantity="few">%d минуты</item>
         <item quantity="many">%d минут</item>
         <item quantity="other">%d минуты</item>
@@ -254,7 +254,7 @@
     <string name="firmware_update">Обновить прошивку</string>
     <string name="firmware_hint">Из файла прошивки для этой камеры на телефоне</string>
     <string name="firmware_confirm_title">Обновить прошивку камеры?</string>
-    <string name="firmware_confirm">%1$s, %2$s. Используйте только файл для этой модели камеры: он никак не проверяется, и неподходящий файл может вывести камеру из строя. Держите камеру рядом и с питанием. Отправка занимает до минуты, затем камера устанавливает прошивку и перезапускается.</string>
+    <string name="firmware_confirm">%1$s, %2$s. Используйте только файл для этой модели камеры: он никак не проверяется, и неподходящий файл может вывести камеру из строя. Держите камеру рядом и не отключайте питание. Отправка занимает до минуты, затем камера устанавливает прошивку и перезапускается.</string>
     <string name="firmware_progress_title">Обновление прошивки</string>
     <string name="firmware_sent">Отправлено: %1$d%%</string>
     <string name="firmware_applied">Принято камерой: %1$d%%</string>
