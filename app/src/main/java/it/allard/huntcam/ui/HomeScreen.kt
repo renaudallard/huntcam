@@ -117,6 +117,7 @@ fun HomeScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit, onPage: 
     val pictures by vm.pictures.collectAsStateWithLifecycle()
     val sortByName by vm.sortByName.collectAsStateWithLifecycle()
     val camera by vm.camera.collectAsStateWithLifecycle()
+    val leaving by vm.leaving.collectAsStateWithLifecycle()
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var sortMenu by remember { mutableStateOf(false) }
@@ -250,7 +251,7 @@ fun HomeScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit, onPage: 
                             picture = vm.picture(cam),
                             pictureVersion = pictures,
                             rssi = nearby[cam.address],
-                            connected = vm.isConnected(cam, camera),
+                            connected = vm.isConnected(cam, camera, leaving),
                             onOpen = { tab -> vm.connect(cam, tab) },
                             onDisconnect = vm::leave,
                             onForget = { forgetting = cam },

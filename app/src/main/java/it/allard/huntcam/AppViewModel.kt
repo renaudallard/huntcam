@@ -332,12 +332,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Whether [saved] is the camera connected now. */
-    fun isConnected(saved: SavedCamera, camera: Camera?): Boolean =
-        camera != null && camera.state.value is CameraState.Connected && target?.device?.address == saved.address
+    /* [leaving] as the screen last read it, so it shows the change. */
+    fun isConnected(saved: SavedCamera, camera: Camera?, leaving: Camera?): Boolean =
+        camera != null && camera !== leaving && camera.state.value is CameraState.Connected &&
+            target?.device?.address == saved.address
+
+    /** Being left: still connected while its Wi-Fi is turned off, but not to go back to. */
+    private val _leaving = MutableStateFlow<Camera?>(null)
+    val leaving: StateFlow<Camera?> = _leaving.asStateFlow()
 
     /** Connect to a remembered camera, by its address, or go back to it if it is the one connected; then show [tab]. */
     fun connect(saved: SavedCamera, tab: CameraTab? = null) {
-        if (isConnected(saved, _camera.value)) {
+        if (isConnected(saved, _camera.value, _leaving.value)) {
             _openTab.value = tab
             _home.value = false
             return
@@ -544,6 +550,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refreshStatus() {
         val cam = _camera.value ?: return
+        if (cam === _leaving.value) return
         val address = target?.device?.address ?: return
         viewModelScope.launch {
             val read = try {
@@ -642,6 +649,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Leave the camera: power its Wi-Fi down when connected, then forget it. */
     fun leave() {
         val cam = _camera.value ?: return
+        if (cam === _leaving.value) return
         AppLog.i(TAG, "leave ${cam.name} while ${cam.state.value}")
         keepPhoneRecording(cam)
         connectJob?.cancel()
@@ -652,20 +660,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // An unknown signal (0) would read as a strong one, so only pass on a real one.
         justLeft = target?.takeIf { it.rssi != 0 }?.let { it.device.address to it.rssi }
         closeView()
+        // From here on, not to be gone back to nor left twice.
+        _leaving.value = cam
         viewModelScope.launch {
-            if (_night.value && cam.state.value is CameraState.Connected) {
-                try {
-                    exclusive { endNight(cam) }
-                } catch (e: IOException) {
-                    AppLog.w(TAG, "night view clean up", e)
+            try {
+                if (_night.value && cam.state.value is CameraState.Connected) {
+                    try {
+                        exclusive { endNight(cam) }
+                    } catch (e: IOException) {
+                        AppLog.w(TAG, "night view clean up", e)
+                    }
+                } else if (_night.value) {
+                    // Out of reach: its clips stay, rather than every request timing out first.
+                    _night.value = false
+                    _recording.value = false
+                    _recordingSince.value = null
                 }
-            } else if (_night.value) {
-                // Out of reach: its clips stay, rather than every request timing out first.
-                _night.value = false
-                _recording.value = false
-                _recordingSince.value = null
+                // Busy meanwhile, so nothing else goes to a camera turning its Wi-Fi off;
+                // a command still running fails as the link closes.
+                busyWhile { cam.disconnect() }
+            } finally {
+                if (_leaving.value === cam) _leaving.value = null
             }
-            cam.disconnect()
             // Unless another camera was opened meanwhile, from Try again.
             if (_camera.value === cam) {
                 _camera.value = null
@@ -1055,11 +1071,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * two of them found the camera still changing mode and stayed black.
      * Called on the main thread only, which guards [queued].
      */
-    private suspend fun <T> exclusive(block: suspend () -> T): T {
+    private suspend fun <T> exclusive(block: suspend () -> T): T = busyWhile { control.withLock { block() } }
+
+    /* The screen's actions held while [block] runs, without waiting for the commands before it. */
+    private suspend fun <T> busyWhile(block: suspend () -> T): T {
         queued++
         _busy.value = true
         try {
-            return control.withLock { block() }
+            return block()
         } finally {
             _busy.value = --queued > 0
         }
@@ -1333,6 +1352,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /* Like command, but waits its turn rather than being dropped. */
     private fun queue(block: suspend (Camera) -> Unit) {
         val cam = _camera.value ?: return
+        // Turning its Wi-Fi off: the tabs still ask for their lists.
+        if (cam === _leaving.value) return
         viewModelScope.launch {
             try {
                 exclusive { block(cam) }
