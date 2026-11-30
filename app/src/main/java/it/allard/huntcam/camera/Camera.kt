@@ -27,6 +27,7 @@
 
 package it.allard.huntcam.camera
 
+import it.allard.huntcam.AppLog
 import kotlinx.coroutines.flow.Flow
 import java.io.File
 import java.io.IOException
@@ -171,7 +172,10 @@ sealed interface RecordingEvent {
 class CardException(val full: Boolean) : IOException(if (full) "SD card full" else "no SD card")
 
 /** A camera's access point. */
-data class WifiDetails(val ssid: String, val passphrase: String)
+data class WifiDetails(val ssid: String, val passphrase: String) {
+    // Kept out of the log, which the user may share.
+    override fun toString() = "WifiDetails(ssid=$ssid, passphrase=${AppLog.secret(passphrase)})"
+}
 
 enum class MediaKind { PHOTO, VIDEO }
 
