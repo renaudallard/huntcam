@@ -77,6 +77,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONException
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -527,6 +528,47 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun picture(cam: SavedCamera) = store.picture(cam.address)
+
+    /* The remembered cameras as a file, like the Wildlife app's backup; codes and passwords stay on the phone. */
+    fun exportCameras(uri: Uri) {
+        val list = _saved.value
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val ok = withContext(Dispatchers.IO) {
+                try {
+                    app.contentResolver.openOutputStream(uri, "wt")?.use { it.write(toJson(list).toByteArray()) } != null
+                } catch (e: IOException) {
+                    AppLog.w(TAG, "export cameras", e)
+                    false
+                }
+            }
+            _message.value = if (ok) app.resources.getQuantityString(R.plurals.exported, list.size, list.size) else app.getString(R.string.err_export)
+        }
+    }
+
+    /** Add the cameras of an exported file that are not remembered yet. */
+    fun importCameras(uri: Uri) {
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val read = withContext(Dispatchers.IO) {
+                try {
+                    app.contentResolver.openInputStream(uri)?.use { readAtMost(it, IMPORT_MAX) }?.takeIf { it.size <= IMPORT_MAX }
+                        ?.let { fromJson(String(it, Charsets.UTF_8)) }
+                } catch (e: IOException) {
+                    AppLog.w(TAG, "import cameras", e)
+                    null
+                } catch (e: JSONException) {
+                    AppLog.w(TAG, "import cameras", e)
+                    null
+                }
+            } ?: return@launch fail(R.string.err_import)
+            val known = _saved.value.map { it.address }.toSet()
+            val added = read.filter { it.address !in known }.distinctBy { it.address }
+            AppLog.i(TAG, "import: ${read.size} cameras, ${added.size} new")
+            storeSaved((_saved.value + added).sortedByDescending { it.lastConnected })
+            _message.value = app.resources.getQuantityString(R.plurals.imported, added.size, added.size)
+        }
+    }
 
     /* One write at a time, in order: they share a temporary file and the last list must win. */
     private val storeWriter = Dispatchers.IO.limitedParallelism(1)
@@ -1275,6 +1317,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val NEARBY_RETRY_MS = 10_000L
         const val TAG = "ui"
         const val THUMB_PX = 320
+
+        // A list of cameras is a few KB.
+        const val IMPORT_MAX = 1024 * 1024
 
         // Camera firmware images are a few MB; anything this big is not one.
         const val FIRMWARE_MAX = 64 * 1024 * 1024

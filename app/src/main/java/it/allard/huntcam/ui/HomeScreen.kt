@@ -28,6 +28,8 @@
 package it.allard.huntcam.ui
 
 import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -104,6 +106,10 @@ import java.io.File
 fun HomeScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit, onPage: (Page) -> Unit) {
     val onAdd = { onPage(Page.ADD) }
     var more by remember { mutableStateOf(false) }
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri?.let(vm::exportCameras)
+    }
+    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::importCameras) }
     val saved by vm.saved.collectAsStateWithLifecycle()
     val nearby by vm.nearby.collectAsStateWithLifecycle()
     val pictures by vm.pictures.collectAsStateWithLifecycle()
@@ -175,6 +181,22 @@ fun HomeScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit, onPage: 
                                 onClick = {
                                     more = false
                                     onPage(Page.ALBUM)
+                                },
+                            )
+                            if (saved.isNotEmpty()) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.export_cameras)) },
+                                    onClick = {
+                                        more = false
+                                        export.launch("HuntCam cameras.json")
+                                    },
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.import_cameras)) },
+                                onClick = {
+                                    more = false
+                                    import.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
                                 },
                             )
                         }

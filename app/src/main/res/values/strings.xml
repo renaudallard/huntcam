@@ -68,6 +68,18 @@
     <string name="album">Saved on the phone</string>
     <string name="album_empty">Nothing saved yet. Photos and videos saved from a camera land here and in the phone\'s gallery.</string>
     <string name="share">Share</string>
+    <string name="export_cameras">Export cameras</string>
+    <string name="import_cameras">Import cameras</string>
+    <plurals name="exported">
+        <item quantity="one">%1$d camera exported</item>
+        <item quantity="other">%1$d cameras exported</item>
+    </plurals>
+    <plurals name="imported">
+        <item quantity="one">%1$d camera added</item>
+        <item quantity="other">%1$d cameras added</item>
+    </plurals>
+    <string name="err_export">Could not write the file</string>
+    <string name="err_import">That file is not a HuntCam list of cameras</string>
     <string name="connect">Connect</string>
     <string name="keep_connected">Keep connected</string>
     <string name="connected_now">Connected</string>
