@@ -120,12 +120,13 @@ fun GalleryTab(vm: AppViewModel) {
     val chosen = files.filter { it.id in selected }
     val unknownDate = stringResource(R.string.unknown_date)
     val unknownFolder = stringResource(R.string.unknown_folder)
+    val dayFormat = localized(DAY)
     // Headers and their files, in the order shown.
-    val groups = remember(files, byFolder) {
+    val groups = remember(files, byFolder, dayFormat.locale, unknownDate, unknownFolder) {
         if (byFolder) {
             files.groupBy { it.folder }.map { (folder, list) -> (folder ?: unknownFolder) to list }
         } else {
-            files.groupBy { it.time?.toLocalDate() }.map { (day, list) -> (day?.format(DAY) ?: unknownDate) to list }
+            files.groupBy { it.time?.toLocalDate() }.map { (day, list) -> (day?.format(dayFormat) ?: unknownDate) to list }
         }
     }
 
@@ -248,9 +249,8 @@ private fun GroupHeader(title: String, count: Int) {
     }
 }
 
-// Made at each use: the app's language may change while it runs.
-private val DAY: DateTimeFormatter get() = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)
-private val HOUR: DateTimeFormatter get() = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+private val DAY: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)
+private val HOUR: DateTimeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -289,7 +289,7 @@ private fun Cell(
                 }
             }
             Spacer(Modifier.weight(1f))
-            file.time?.let { Text(it.format(HOUR), color = Color.White, style = MaterialTheme.typography.labelSmall) }
+            file.time?.let { Text(it.format(localized(HOUR)), color = Color.White, style = MaterialTheme.typography.labelSmall) }
         }
         if (saved) {
             Icon(

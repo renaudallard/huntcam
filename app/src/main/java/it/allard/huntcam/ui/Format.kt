@@ -29,6 +29,7 @@ package it.allard.huntcam.ui
 
 import android.text.format.Formatter
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -93,10 +94,18 @@ fun storageText(s: CameraStatus?): String? {
 fun temperatureText(s: CameraStatus?): String? =
     s?.temperatureC?.let { stringResource(R.string.temperature, it, Math.round(it * 9 / 5.0 + 32).toInt()) }
 
-// Made at each use: the app's language may change while it runs.
-private val WHEN: DateTimeFormatter get() = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+/*
+ * [f] in the language the app shows. A language picked for the app alone
+ * reaches its configuration at once, but Android's default locale stays the
+ * phone's until the process restarts.
+ */
+@Composable
+fun localized(f: DateTimeFormatter): DateTimeFormatter = f.withLocale(LocalConfiguration.current.locales[0])
 
-fun whenText(epochMs: Long): String = WHEN.format(Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()))
+private val WHEN = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+
+@Composable
+fun whenText(epochMs: Long): String = localized(WHEN).format(Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()))
 
 /** The words of a [Label], from resources or as the camera sent them. */
 @Composable

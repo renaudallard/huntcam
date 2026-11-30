@@ -84,7 +84,7 @@ fun StatusTab(vm: AppViewModel, info: CameraInfo) {
             ) + listOf(
                 stringResource(R.string.status_storage) to storageText(status),
                 stringResource(R.string.status_temperature) to temperatureText(status),
-            ) + listOfNotNull(status?.clock?.let { stringResource(R.string.status_clock) to it.format(CLOCK) })
+            ) + listOfNotNull(status?.clock?.let { stringResource(R.string.status_clock) to it.format(localized(CLOCK)) })
             val storage = stringResource(R.string.status_storage)
             rows.forEachIndexed { i, (label, value) ->
                 if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
@@ -113,5 +113,4 @@ fun StatusTab(vm: AppViewModel, info: CameraInfo) {
     }
 }
 
-// Made at each use: the app's language may change while it runs.
-private val CLOCK: DateTimeFormatter get() = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
+private val CLOCK: DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)

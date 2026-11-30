@@ -124,7 +124,7 @@ fun Viewer(vm: AppViewModel, preview: AppViewModel.Preview, snackbar: SnackbarHo
             Column {
                 Text(file.name, color = Color.White, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    listOfNotNull(time?.format(TIME), file.size.ifEmpty { null }).joinToString("  "),
+                    listOfNotNull(time?.format(localized(TIME)), file.size.ifEmpty { null }).joinToString("  "),
                     color = Hint,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -185,8 +185,7 @@ fun Viewer(vm: AppViewModel, preview: AppViewModel.Preview, snackbar: SnackbarHo
 // A swipe longer than this part of the width changes file.
 private const val SWIPE_PART = 6
 
-// Made at each use: the app's language may change while it runs.
-private val TIME: DateTimeFormatter get() = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
+private val TIME: DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
 
 @Composable
 private fun Loading(percent: Int) {
