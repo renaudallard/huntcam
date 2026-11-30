@@ -225,8 +225,12 @@ would set the camera clock back, so HuntCam never does. Notes:
 * Setting the clock sends only `utcTime`, local seconds.
 * 518 formats (success when `formatRet` is 0), 517 restores the factory
   settings.
-* 514 changes the login password and 513 `securityCodeOnOff` with
-  `secureCode0..3` sets the camera's screen lock; HuntCam offers neither.
+* 514 changes the login password (`oldPsw`, `newPsw`, reply
+  `changePswRet` 0) and 513 `securityCodeOnOff` with `secureCode0..3`
+  (digits) or `charsecureCode0..3` (one character each) sets the camera's
+  screen lock. HuntCam offers both, typed twice after a warning; the 512
+  reply carries the code, so the log stars it out.
+* With its app password off, a WT09 takes any login password.
 
 ## Events
 
