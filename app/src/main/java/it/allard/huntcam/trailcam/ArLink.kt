@@ -147,7 +147,7 @@ internal object ArLink {
         }
     }
 
-    /* A command as the log may show it: passwords and unlock codes starred out. */
+    /* A command or reply as the log may show it: passwords, unlock codes and place starred out. */
     private fun loggable(json: JSONObject): String {
         val shown = JSONObject(json.toString())
         for (k in json.keys()) {
@@ -158,7 +158,7 @@ internal object ArLink {
         return shown.toString()
     }
 
-    private val SECRET_FIELDS = setOf("password", "oldPsw", "newPsw")
+    private val SECRET_FIELDS = setOf("password", "oldPsw", "newPsw", "longitude", "latitude")
 
     /** Log in to the camera [uid] on the local network, returning a session handle. */
     suspend fun login(uid: String, pwd: String, timeoutS: Int): Int {
@@ -259,7 +259,7 @@ internal object ArLink {
             send(l, json, s)
             val answer = withTimeoutOrNull(timeoutMs) { reply.await() }
                 ?: throw IOException("camera did not answer command ${json.optInt("cmdId")}")
-            AppLog.i(TAG, "reply seq $s: ${answer.toString().take(600)}")
+            AppLog.i(TAG, "reply seq $s: ${loggable(answer).take(600)}")
             return answer
         } finally {
             replies.remove(s)
@@ -502,7 +502,7 @@ internal object ArLink {
             return
         }
         if (cmd == CMD_HEARTBEAT) return
-        val r = replies[s] ?: return AppLog.w(TAG, "unexpected reply seq $s: ${text.take(200)}")
+        val r = replies[s] ?: return AppLog.w(TAG, "unexpected reply seq $s: ${loggable(json).take(200)}")
         // A reply without result is only good for playback control, and for
         // the firmware commands, whose caller reads cmdRet.
         val ok = if (json.has("result")) {
@@ -510,7 +510,7 @@ internal object ArLink {
         } else {
             cmd == CMD_PLAYBACK_CONTROL && json.optInt("pbCmdRet", 1) in -1..0 || cmd == CMD_OTA_START || cmd == CMD_OTA_END
         }
-        if (ok) r.complete(json) else r.completeExceptionally(IOException("camera refused command $cmd: ${text.take(200)}"))
+        if (ok) r.complete(json) else r.completeExceptionally(IOException("camera refused command $cmd: ${loggable(json).take(200)}"))
     }
 
     private fun live(l: Link, m: ByteArray) {
