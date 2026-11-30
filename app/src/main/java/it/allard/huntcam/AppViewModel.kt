@@ -234,7 +234,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val status: StateFlow<CameraStatus?> = _status.asStateFlow()
 
     init {
-        viewModelScope.launch(Dispatchers.IO) { clearPreviews() }
+        viewModelScope.launch(Dispatchers.IO) {
+            clearPreviews()
+            // Left by a recording or a video save the process was killed in.
+            app.cacheDir.listFiles()?.forEach { if (it.isFile && it.name.endsWith(".mp4")) it.delete() }
+        }
     }
 
     fun startScan() {
