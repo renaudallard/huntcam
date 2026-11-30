@@ -826,11 +826,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val file = withContext(Dispatchers.IO) {
                 try {
                     val resolver = app.contentResolver
-                    val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                        if (c.moveToFirst()) c.getString(0) else null
-                    } ?: uri.lastPathSegment.orEmpty()
-                    val image = resolver.openInputStream(uri)?.use { readAtMost(it, FIRMWARE_MAX) } ?: throw IOException("cannot read $name")
-                    FirmwareFile(name, image)
+                    var name = uri.lastPathSegment.orEmpty()
+                    var size = -1L
+                    resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+                        if (c.moveToFirst()) {
+                            c.getString(0)?.let { name = it }
+                            if (!c.isNull(1)) size = c.getLong(1)
+                        }
+                    }
+                    // Not read at all when the size already says it is no firmware.
+                    if (size > FIRMWARE_MAX) {
+                        FirmwareFile(name, ByteArray(0))
+                    } else {
+                        val image = resolver.openInputStream(uri)?.use { readAtMost(it, FIRMWARE_MAX) } ?: throw IOException("cannot read $name")
+                        FirmwareFile(name, image)
+                    }
                 } catch (e: IOException) {
                     AppLog.w(TAG, "firmware file", e)
                     null
@@ -1355,7 +1365,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val IMPORT_MAX = 1024 * 1024
 
         // Camera firmware images are a few MB; anything this big is not one.
-        const val FIRMWARE_MAX = 64 * 1024 * 1024
+        const val FIRMWARE_MAX = 32 * 1024 * 1024
 
         // A full card would otherwise keep every thumbnail in memory.
         const val THUMB_CACHE_BYTES = 48 * 1024 * 1024
