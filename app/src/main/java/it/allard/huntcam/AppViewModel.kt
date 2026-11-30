@@ -1376,12 +1376,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /*
-     * Declared after the flows it reads. Recording, saving, deleting and a
-     * firmware update go on with HuntCam in the background.
+     * Declared after the flows it reads. Recording, night view, saving,
+     * deleting and a firmware update go on with HuntCam in the background.
      */
     init {
         viewModelScope.launch {
-            combine(_recording, _saving, _deleting, _firmware) { r, s, d, f -> r || s != null || d != null || f != null }
+            // Night view too, which survives the reconnects that reset the recording state.
+            combine(_recording, _night, _saving, _deleting, _firmware) { r, n, s, d, f ->
+                r || n || s != null || d != null || f != null
+            }
                 .distinctUntilChanged()
                 .collect { WorkService.keep(getApplication(), it) }
         }
