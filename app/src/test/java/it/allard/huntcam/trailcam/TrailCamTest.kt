@@ -40,13 +40,13 @@ class TrailCamTest {
 
     private fun hex(s: String) = s.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 
-    // Heard from a WT09 advertising as TC100_66E4, address F4:C1:56:14:66:E4.
-    private val wt09 = hex("f4c1561466e4015ef4c1561466e4015e")
+    // What a WT09 advertises, with a made-up address 02:11:22:33:44:55.
+    private val wt09 = hex("021122334455015e021122334455015e")
 
     @Test
     fun productIdFromAdvertisement() {
         assertEquals(350, TrailCam.productId(wt09))
-        assertNull(TrailCam.productId(hex("f4c1561466e401")))
+        assertNull(TrailCam.productId(hex("02112233445501")))
         assertNull(TrailCam.productId(null))
     }
 
@@ -57,8 +57,8 @@ class TrailCamTest {
         assertFalse(TrailCam.matches(null, wt09))
         assertFalse(TrailCam.matches(listOf(UUID.fromString("0000feff-0000-1000-8000-00805f9b34fb")), wt09))
         // 0x1000 and up are cellular.
-        assertFalse(TrailCam.matches(services, hex("f4c1561466e41000")))
-        assertTrue(TrailCam.matches(services, hex("f4c1561466e40fff")))
+        assertFalse(TrailCam.matches(services, hex("0211223344551000")))
+        assertTrue(TrailCam.matches(services, hex("0211223344550fff")))
     }
 
     private fun frame(id: Int, body: String): ByteArray {
@@ -77,14 +77,14 @@ class TrailCamTest {
     @Test
     fun framesAcrossNotifications() {
         val f = BleFrames()
-        val reply = frame(1, """{"ret":0,"ssid":"TC100_66E4","bssid":"f4:c1:56:14:66:e5","pwd":"12345678"}""")
+        val reply = frame(1, """{"ret":0,"ssid":"TC100_4455","bssid":"02:11:22:33:44:56","pwd":"12345678"}""")
         // Garbage first, then the reply cut in 20 byte notifications.
         val stream = byteArrayOf(0x01, 0x13, 0x02) + reply
         val got = stream.toList().chunked(20).flatMap { f.feed(it.toByteArray()) }
         assertEquals(1, got.size)
         assertEquals(1, got[0].first)
         assertEquals(
-            WakeReply.Wifi("TC100_66E4", "f4:c1:56:14:66:e5", "12345678"),
+            WakeReply.Wifi("TC100_4455", "02:11:22:33:44:56", "12345678"),
             wakeReply(got[0].second),
         )
     }

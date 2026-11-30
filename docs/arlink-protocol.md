@@ -255,8 +255,9 @@ on a WOLFANG WT09 (firmware `WOLFANG WT09 V2.1.0.2-D`, model `E330WHB`).
 Service UUID `00008801-0000-1000-8000-00805f9b34fb` and manufacturer
 data ID 6535 (0x1987), at least 8 bytes. Bytes 0 to 5 are the camera MAC,
 bytes 6 and 7 a big endian product id; 4096 and up are cellular cameras.
-The WT09 advertises as `TC100_66E4` with data
-`f4c1561466e4015ef4c1561466e4015e`, product 350.
+A WT09 advertises as `TC100_` and the last two bytes of its MAC; with
+MAC 02:11:22:33:44:55, the data is `021122334455015e021122334455015e`,
+product 350.
 
 ### BLE wake
 
@@ -273,7 +274,7 @@ always written as 20 bytes (zero padded). The camera answers message 1
 with JSON about 7 s later:
 
 ```
-{"ret":0,"ssid":"TrailCam_42FD","bssid":"34:1F:C4:58:42:FD","pwd":"..."}
+{"ret":0,"ssid":"TrailCam_XXXX","bssid":"xx:xx:xx:xx:xx:xx","pwd":"..."}
 ```
 
 `ret` -1 battery low, -2 Wi-Fi failed, -4 powered off. The app waits
