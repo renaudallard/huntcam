@@ -653,12 +653,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         justLeft = target?.takeIf { it.rssi != 0 }?.let { it.device.address to it.rssi }
         closeView()
         viewModelScope.launch {
-            if (_night.value) {
+            if (_night.value && cam.state.value is CameraState.Connected) {
                 try {
                     exclusive { endNight(cam) }
                 } catch (e: IOException) {
                     AppLog.w(TAG, "night view clean up", e)
                 }
+            } else if (_night.value) {
+                // Out of reach: its clips stay, rather than every request timing out first.
+                _night.value = false
+                _recording.value = false
+                _recordingSince.value = null
             }
             cam.disconnect()
             // Unless another camera was opened meanwhile, from Try again.
