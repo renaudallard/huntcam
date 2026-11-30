@@ -273,8 +273,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     private var justLeft: Pair<String, Int>? = null
 
+    // The home screen shows, and wants the nearby cameras watched.
+    private var watchWanted = false
+
     /** Watch, slowly, which remembered cameras are in range, while the home screen shows. */
     fun watchNearby() {
+        watchWanted = true
+        startWatching()
+    }
+
+    fun stopWatching() {
+        watchWanted = false
+        pauseWatching()
+    }
+
+    private fun startWatching() {
         if (nearbyJob?.isActive == true) return
         nearbyJob = viewModelScope.launch {
             val heard = HashMap<String, Pair<Int, Long>>()
@@ -308,7 +321,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun stopWatching() {
+    // Bluetooth is for the camera being joined.
+    private fun pauseWatching() {
         nearbyJob?.cancel()
         _nearby.value = emptyMap()
     }
@@ -425,7 +439,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // A firmware file picked for the last camera is not offered to this one.
         _firmwareFile.value = null
         stopScan()
-        stopWatching()
+        pauseWatching()
         val cam = found.open(getApplication(), viewModelScope)
         val same = target?.device?.address == found.device.address
         // Unfiltered for another camera; the same one, reconnected, keeps it.
@@ -449,6 +463,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         shotTimes.clear()
         connectJob = viewModelScope.launch {
             cam.connect()
+            // Joined again while home shows: its nearby watch, paused for Bluetooth, goes on.
+            if (auto && watchWanted) startWatching()
             // A reconnection that failed is tried again, up to the limit.
             // Not when cancelled meanwhile: a blocked request may fail rather than see it.
             if (auto && isActive && cam.state.value is CameraState.Failed) reconnect(found)
