@@ -29,7 +29,9 @@ package it.allard.huntcam
 
 import android.app.Application
 import android.bluetooth.BluetoothManager
+import android.content.ContentUris
 import android.content.ContentValues
+import android.content.IntentSender
 import android.graphics.Bitmap
 import android.location.LocationManager
 import android.net.ConnectivityManager
@@ -803,6 +805,47 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun cancelFirmware() {
         firmwareJob?.cancel()
     }
+
+    /** A file HuntCam saved to the phone. */
+    data class AlbumItem(val uri: Uri, val name: String, val video: Boolean, val addedS: Long)
+
+    private val _album = MutableStateFlow<List<AlbumItem>?>(null)
+    val album: StateFlow<List<AlbumItem>?> = _album.asStateFlow()
+
+    /* What MediaStore holds under Pictures/HuntCam and Movies/HuntCam, newest first. */
+    fun loadAlbum() {
+        viewModelScope.launch {
+            _album.value = withContext(Dispatchers.IO) {
+                val resolver = getApplication<Application>().contentResolver
+                fun query(collection: Uri, dir: String, video: Boolean): List<AlbumItem> = try {
+                    resolver.query(
+                        collection,
+                        arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.DATE_ADDED),
+                        "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
+                        arrayOf("$dir/HuntCam/%"),
+                        null,
+                    )?.use { c ->
+                        buildList {
+                            while (c.moveToNext()) {
+                                add(AlbumItem(ContentUris.withAppendedId(collection, c.getLong(0)), c.getString(1).orEmpty(), video, c.getLong(2)))
+                            }
+                        }
+                    }.orEmpty()
+                } catch (e: SecurityException) {
+                    AppLog.w(TAG, "album", e)
+                    emptyList()
+                }
+                (
+                    query(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), Environment.DIRECTORY_PICTURES, false) +
+                        query(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), Environment.DIRECTORY_MOVIES, true)
+                    ).sortedByDescending { it.addedS }
+            }
+        }
+    }
+
+    /** Android asks the user itself before files are deleted from shared storage. */
+    fun albumDeleteRequest(items: List<AlbumItem>): IntentSender =
+        MediaStore.createDeleteRequest(getApplication<Application>().contentResolver, items.map { it.uri }).intentSender
 
     /** Hear the camera's live sound, or stop. */
     fun toggleSound() {

@@ -51,7 +51,7 @@ fun HuntCamApp(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit) {
     val camera by vm.camera.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val home by vm.home.collectAsStateWithLifecycle()
-    var adding by rememberSaveable { mutableStateOf(false) }
+    var page by rememberSaveable { mutableStateOf(Page.HOME) }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) {
         message?.let {
@@ -61,7 +61,7 @@ fun HuntCamApp(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit) {
     }
     // Once a camera opens, leaving it goes back home.
     LaunchedEffect(camera) {
-        if (camera != null) adding = false
+        if (camera != null) page = Page.HOME
     }
     // Each screen has its own scaffold and insets. The camera screen shows
     // the snackbar itself, above its tab bar or its buttons.
@@ -69,15 +69,23 @@ fun HuntCamApp(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit) {
         val cam = camera
         when {
             cam != null && !home -> CameraScreen(vm, cam, snackbar)
-            adding -> {
-                BackHandler { adding = false }
-                AddScreen(vm) { adding = false }
+            page != Page.HOME -> {
+                BackHandler { page = Page.HOME }
+                val back = { page = Page.HOME }
+                when (page) {
+                    Page.ADD -> AddScreen(vm, back)
+                    Page.ALBUM -> AlbumScreen(vm, back)
+                    Page.HOME -> {}
+                }
             }
-            else -> HomeScreen(vm, granted, onGrant) { adding = true }
+            else -> HomeScreen(vm, granted, onGrant) { page = it }
         }
         if (cam == null || home) BottomSnackbar(snackbar)
     }
 }
+
+/** The screens reached from home. */
+enum class Page { HOME, ADD, ALBUM }
 
 /** The snackbar of a screen with nothing at its bottom. */
 @Composable

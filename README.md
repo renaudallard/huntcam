@@ -57,7 +57,8 @@ Early. The protocol code follows what the vendor apps do (see `docs/`).
    phone cannot join a camera's Wi-Fi, the failure screen gives its name
    and password to join it by hand.
 
-Saved files go to `Pictures/HuntCam` and `Movies/HuntCam`.
+Saved files go to `Pictures/HuntCam` and `Movies/HuntCam`; the home
+screen's menu lists them to open, share or delete.
 
 ## TrailCam Go cameras
 

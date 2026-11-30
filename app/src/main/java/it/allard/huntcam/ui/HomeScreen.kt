@@ -101,7 +101,9 @@ import java.io.File
 /** The cameras HuntCam knows, as cards, like TrailCam Go's device list. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit, onAdd: () -> Unit) {
+fun HomeScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit, onPage: (Page) -> Unit) {
+    val onAdd = { onPage(Page.ADD) }
+    var more by remember { mutableStateOf(false) }
     val saved by vm.saved.collectAsStateWithLifecycle()
     val nearby by vm.nearby.collectAsStateWithLifecycle()
     val pictures by vm.pictures.collectAsStateWithLifecycle()
@@ -163,6 +165,18 @@ fun HomeScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit, onAdd: (
                         }
                         IconButton(onClick = onAdd) {
                             Icon(Icons.Filled.Add, stringResource(R.string.add_device))
+                        }
+                    }
+                    Box {
+                        IconButton(onClick = { more = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
+                        DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.album)) },
+                                onClick = {
+                                    more = false
+                                    onPage(Page.ALBUM)
+                                },
+                            )
                         }
                     }
                 },
