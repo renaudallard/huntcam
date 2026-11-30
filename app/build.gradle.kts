@@ -11,8 +11,8 @@ android {
         applicationId = "it.allard.huntcam"
         minSdk = 31
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.0.9"
+        versionCode = 10
+        versionName = "2026.11.1"
 
         // The cameras' own apps only ship arm64 code: libVLC's other ABIs
         // would only make the APK larger.
