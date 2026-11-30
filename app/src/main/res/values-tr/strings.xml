@@ -329,4 +329,6 @@
     <string name="sound_off">Ses kapalı</string>
     <string name="alert_battery_low">Kamera pili zayıf</string>
     <string name="alert_power_off">Kamera yakında kapanacak: pili bitti</string>
+    <string name="work_channel">Kamera işleri</string>
+    <string name="work_text">HuntCam arka planda çalışırken kamera bağlantısını korur</string>
 </resources>

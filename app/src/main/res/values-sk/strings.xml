@@ -353,4 +353,6 @@
     <string name="sound_off">Zvuk vypnutý</string>
     <string name="alert_battery_low">Slabá batéria kamery</string>
     <string name="alert_power_off">Kamera sa čoskoro vypne: jej batéria je vybitá</string>
+    <string name="work_channel">Práca s kamerou</string>
+    <string name="work_text">Udržiava spojenie s kamerou, kým HuntCam pracuje na pozadí</string>
 </resources>

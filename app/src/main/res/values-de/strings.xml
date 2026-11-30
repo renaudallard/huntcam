@@ -329,4 +329,6 @@
     <string name="sound_off">Ton aus</string>
     <string name="alert_battery_low">Kamerabatterie schwach</string>
     <string name="alert_power_off">Die Kamera schaltet sich bald aus: ihre Batterie ist leer</string>
+    <string name="work_channel">Kamera-Aufgaben</string>
+    <string name="work_text">Hält die Verbindung zur Kamera, während HuntCam im Hintergrund arbeitet</string>
 </resources>

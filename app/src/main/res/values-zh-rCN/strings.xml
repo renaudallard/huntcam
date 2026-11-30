@@ -317,4 +317,6 @@
     <string name="sound_off">声音已关闭</string>
     <string name="alert_battery_low">相机电量低</string>
     <string name="alert_power_off">相机即将关机：电池电量已耗尽</string>
+    <string name="work_channel">相机任务</string>
+    <string name="work_text">HuntCam 在后台工作时保持与相机的连接</string>
 </resources>

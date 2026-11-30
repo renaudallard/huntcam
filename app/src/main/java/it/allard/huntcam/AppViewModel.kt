@@ -69,6 +69,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -1347,7 +1349,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /*
+     * Declared after the flows it reads. Recording, saving, deleting and a
+     * firmware update go on with HuntCam in the background.
+     */
+    init {
+        viewModelScope.launch {
+            combine(_recording, _saving, _deleting, _firmware) { r, s, d, f -> r || s != null || d != null || f != null }
+                .distinctUntilChanged()
+                .collect { WorkService.keep(getApplication(), it) }
+        }
+    }
+
     override fun onCleared() {
+        WorkService.keep(getApplication(), false)
         // Too late to publish a recording: at least let go of its writer.
         if (phoneRecording != null) _camera.value?.stopPhoneRecording()
         phoneRecording?.delete()

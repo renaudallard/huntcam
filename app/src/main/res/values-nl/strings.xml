@@ -329,4 +329,6 @@
     <string name="sound_off">Geluid uit</string>
     <string name="alert_battery_low">Camerabatterij bijna leeg</string>
     <string name="alert_power_off">De camera gaat binnenkort uit: de batterij is leeg</string>
+    <string name="work_channel">Camerataken</string>
+    <string name="work_text">Houdt de verbinding met de camera terwijl HuntCam op de achtergrond werkt</string>
 </resources>

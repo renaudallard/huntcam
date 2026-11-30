@@ -165,6 +165,7 @@ The debug build writes under `it.allard.huntcam.debug` instead. Past
 | Location (Android 13+, only asked on the failure screen) | recognize a camera network joined by hand in Android's settings |
 | Network and Wi-Fi state | request and bind the camera network |
 | Internet | talk to the camera over HTTP |
+| Foreground service (connected device) | keep the camera link while recording, saving, deleting or updating firmware with HuntCam in the background |
 
 Once they were refused for good, Android shows no dialog any more: the
 Grant access button then opens the app's settings page.

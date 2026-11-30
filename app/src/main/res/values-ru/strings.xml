@@ -353,4 +353,6 @@
     <string name="sound_off">Звук выключен</string>
     <string name="alert_battery_low">Низкий заряд батареи камеры</string>
     <string name="alert_power_off">Камера скоро выключится: батарея разряжена</string>
+    <string name="work_channel">Работа с камерой</string>
+    <string name="work_text">Сохраняет связь с камерой, пока HuntCam работает в фоне</string>
 </resources>

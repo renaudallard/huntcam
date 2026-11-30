@@ -341,4 +341,6 @@
     <string name="sound_off">Som desativado</string>
     <string name="alert_battery_low">Bateria da câmera fraca</string>
     <string name="alert_power_off">A câmera vai desligar em breve: a bateria está vazia</string>
+    <string name="work_channel">Tarefas da câmera</string>
+    <string name="work_text">Mantém a conexão com a câmera enquanto o HuntCam trabalha em segundo plano</string>
 </resources>

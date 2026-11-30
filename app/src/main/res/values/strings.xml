@@ -336,4 +336,6 @@
     <string name="sound_off">Sound off</string>
     <string name="alert_battery_low">Camera battery low</string>
     <string name="alert_power_off">The camera will switch off soon: its battery is empty</string>
+    <string name="work_channel">Camera work</string>
+    <string name="work_text">Keeping the camera link while HuntCam works in the background</string>
 </resources>

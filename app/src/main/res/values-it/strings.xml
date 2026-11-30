@@ -341,4 +341,6 @@
     <string name="sound_off">Audio disattivato</string>
     <string name="alert_battery_low">Batteria della fotocamera scarica</string>
     <string name="alert_power_off">La fotocamera si spegnerà a breve: la batteria è esaurita</string>
+    <string name="work_channel">Attività della fotocamera</string>
+    <string name="work_text">Mantiene il collegamento con la fotocamera mentre HuntCam lavora in background</string>
 </resources>
