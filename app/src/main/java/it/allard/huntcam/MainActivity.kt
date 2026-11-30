@@ -42,6 +42,7 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.edit
 import it.allard.huntcam.ui.HuntCamApp
 import it.allard.huntcam.ui.HuntCamTheme
 
@@ -49,13 +50,28 @@ class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
     private var granted by mutableStateOf(false)
 
-    /* Refused for good: Android shows no dialog any more, only the app's settings can grant. */
-    private var refused = false
+    /*
+     * Refused for good: Android shows no dialog any more, only the app's
+     * settings can grant. Kept across runs, so the first tap goes there.
+     */
+    private var refused: Boolean
+        get() = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(REFUSED, false)
+        set(v) = getSharedPreferences(PREFS, MODE_PRIVATE).edit { putBoolean(REFUSED, v) }
+
+    // Whether Android wanted a reason shown before the last request.
+    private var hinted = false
+
+    // Answers that changed nothing: a dismissed dialog, or none shown at all.
+    private var unanswered = 0
 
     private val ask = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         granted = hasPermissions()
-        refused = !granted && PERMISSIONS.none { p ->
-            checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED && shouldShowRequestPermissionRationale(p)
+        refused = when {
+            granted || wantsReason() -> false
+            // Refused again after a first refusal: for good.
+            hinted -> true
+            // A dismissed dialog asks again; twice, it was refused before HuntCam asked.
+            else -> ++unanswered >= 2
         }
     }
 
@@ -63,7 +79,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         granted = hasPermissions()
-        refused = savedInstanceState?.getBoolean(REFUSED) == true
         setContent {
             HuntCamTheme {
                 HuntCamApp(vm, granted, ::grant)
@@ -71,27 +86,31 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putBoolean(REFUSED, refused)
-    }
-
     // Back from the settings, maybe with the permissions given there.
     override fun onResume() {
         super.onResume()
         granted = hasPermissions()
+        if (granted && refused) refused = false
     }
 
     private fun grant() {
-        if (!refused) return ask.launch(PERMISSIONS)
+        if (!refused) {
+            hinted = wantsReason()
+            return ask.launch(PERMISSIONS)
+        }
         startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
     }
 
     private fun hasPermissions() =
         PERMISSIONS.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
+    private fun wantsReason() = PERMISSIONS.any { p ->
+        checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED && shouldShowRequestPermissionRationale(p)
+    }
+
     private companion object {
-        const val REFUSED = "refused"
+        const val PREFS = "ui"
+        const val REFUSED = "permissions_refused"
 
         // Before Android 13, nearby Wi-Fi access goes through the location permission.
         val PERMISSIONS = arrayOf(
