@@ -559,10 +559,11 @@ class TrailCamCamera(
                         seen = writer.videoFrames
                     }
                 } finally {
-                    // Also when the save is cancelled, or the camera keeps streaming.
+                    // Also when the save is cancelled, or the camera keeps streaming;
+                    // not for long from a camera that stopped answering.
                     withContext(NonCancellable) {
                         try {
-                            ArLink.stopPlayback(h, session)
+                            withTimeoutOrNull(5_000) { ArLink.stopPlayback(h, session) }
                         } catch (e: IOException) {
                             AppLog.w(TAG, "stop playback", e)
                         }
