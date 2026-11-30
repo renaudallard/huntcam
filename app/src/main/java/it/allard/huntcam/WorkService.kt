@@ -65,7 +65,18 @@ class WorkService : Service() {
             .setOngoing(true)
             .build()
         startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        foreground = true
+        // The work may have ended before this ran.
+        if (!wanted) {
+            foreground = false
+            stopSelf(startId)
+        }
         return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        foreground = false
+        super.onDestroy()
     }
 
     companion object {
@@ -73,11 +84,22 @@ class WorkService : Service() {
         private const val ID = 1
         private const val TAG = "work"
 
-        /* Started from the screen that begins the work, while HuntCam is in front. */
+        // Main thread only, as onStartCommand and onDestroy.
+        private var foreground = false
+        private var wanted = false
+
+        /*
+         * Started from the screen that begins the work, while HuntCam is in
+         * front. A service stopped before it called startForeground takes
+         * the app down, so until then it is left to stop itself.
+         */
         fun keep(context: Context, on: Boolean) {
+            wanted = on
             val i = Intent(context, WorkService::class.java)
             if (!on) {
-                context.stopService(i)
+                // Cleared at once: a new instance started before onDestroy must stop itself.
+                if (foreground) context.stopService(i)
+                foreground = false
                 return
             }
             try {
