@@ -174,8 +174,12 @@ internal object ArLink {
                 withTimeoutOrNull(minOf(ACK_TIMEOUT_MS, left())) {
                     runInterruptible(Dispatchers.IO) { s.input(CH_COMMAND).readExactly(ACK.size) }
                 }
+            } catch (e: IOException) {
+                AppLog.w(TAG, "session to $did dropped before the ACK, retrying: ${e.message}")
+                s.close()
+                continue
             } catch (e: Exception) {
-                // Cancelled or dropped: nothing else knows of this session yet.
+                // Cancelled: nothing else knows of this session yet.
                 s.close()
                 throw e
             }
