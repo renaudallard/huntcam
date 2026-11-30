@@ -157,6 +157,7 @@
     <string name="loading">Laden… %1$d%%</string>
     <string name="loading_unknown">Laden…</string>
     <string name="photo_unreadable">Deze foto kan niet worden weergegeven</string>
+    <string name="video_unplayable">Deze video kan niet worden afgespeeld</string>
     <plurals name="saved_count">
         <item quantity="one">%1$d bestand opgeslagen</item>
         <item quantity="other">%1$d bestanden opgeslagen</item>

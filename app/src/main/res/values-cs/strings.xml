@@ -171,6 +171,7 @@
     <string name="loading">Načítání… %1$d%%</string>
     <string name="loading_unknown">Načítání…</string>
     <string name="photo_unreadable">Tuto fotku nelze zobrazit</string>
+    <string name="video_unplayable">Toto video nelze přehrát</string>
     <plurals name="saved_count">
         <item quantity="one">Uložen %1$d soubor</item>
         <item quantity="few">Uloženy %1$d soubory</item>

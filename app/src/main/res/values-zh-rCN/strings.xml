@@ -150,6 +150,7 @@
     <string name="loading">正在加载… %1$d%%</string>
     <string name="loading_unknown">正在加载…</string>
     <string name="photo_unreadable">无法显示此照片</string>
+    <string name="video_unplayable">无法播放此视频</string>
     <plurals name="saved_count">
         <item quantity="other">已保存 %1$d 个文件</item>
     </plurals>

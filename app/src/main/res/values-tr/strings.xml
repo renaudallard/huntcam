@@ -157,6 +157,7 @@
     <string name="loading">Yükleniyor… %%%1$d</string>
     <string name="loading_unknown">Yükleniyor…</string>
     <string name="photo_unreadable">Bu fotoğraf gösterilemiyor</string>
+    <string name="video_unplayable">Bu video oynatılamıyor</string>
     <plurals name="saved_count">
         <item quantity="one">%1$d dosya kaydedildi</item>
         <item quantity="other">%1$d dosya kaydedildi</item>

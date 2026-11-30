@@ -228,6 +228,7 @@ private fun Photo(file: File) {
 private fun Video(file: File?) {
     val zoom = rememberZoom(file)
     var player by remember { mutableStateOf<VideoPlayer?>(null) }
+    var failed by remember(file) { mutableStateOf(false) }
     // A TextureView keeps its surface in the background: the sound would go on.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
@@ -238,6 +239,7 @@ private fun Video(file: File?) {
     AndroidView(
         factory = { ctx -> VideoPlayer(ctx).also { player = it } },
         update = { v ->
+            v.onError = { failed = true }
             if (v.tag != file) {
                 v.tag = file
                 // Moving on to another video: the last one stops while it loads.
@@ -247,6 +249,7 @@ private fun Video(file: File?) {
         onRelease = { it.release() },
         modifier = Modifier.fillMaxSize().zoomable(zoom) { player?.toggleControls() },
     )
+    if (failed) Text(stringResource(R.string.video_unplayable), color = Hint)
 }
 
 /** Pinch zoom and pan of what the viewer shows, back to normal for each file. */

@@ -54,6 +54,9 @@ internal class VideoPlayer(context: Context) :
     private var videoWidth = 0
     private var videoHeight = 0
 
+    /** Called on the main thread when the file cannot be played. */
+    var onError: (() -> Unit)? = null
+
     init {
         surfaceTextureListener = this
         controls.setMediaPlayer(this)
@@ -113,6 +116,7 @@ internal class VideoPlayer(context: Context) :
         p.setOnCompletionListener { controls.show(0) }
         p.setOnErrorListener { _, what, extra ->
             AppLog.e(TAG, "cannot play ${f.name}: $what/$extra")
+            onError?.invoke()
             true
         }
         try {
@@ -121,6 +125,7 @@ internal class VideoPlayer(context: Context) :
         } catch (e: IOException) {
             AppLog.e(TAG, "cannot open ${f.name}: ${e.message}")
             release()
+            onError?.invoke()
         }
     }
 

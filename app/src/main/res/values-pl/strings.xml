@@ -171,6 +171,7 @@
     <string name="loading">Wczytywanie… %1$d%%</string>
     <string name="loading_unknown">Wczytywanie…</string>
     <string name="photo_unreadable">Nie można wyświetlić tego zdjęcia</string>
+    <string name="video_unplayable">Nie można odtworzyć tego filmu</string>
     <plurals name="saved_count">
         <item quantity="one">Zapisano %1$d plik</item>
         <item quantity="few">Zapisano %1$d pliki</item>

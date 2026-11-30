@@ -164,6 +164,7 @@
     <string name="loading">Chargement… %1$d%%</string>
     <string name="loading_unknown">Chargement…</string>
     <string name="photo_unreadable">Impossible d\'afficher cette photo</string>
+    <string name="video_unplayable">Impossible de lire cette vidéo</string>
     <plurals name="saved_count">
         <item quantity="one">%1$d fichier enregistré</item>
         <item quantity="many">%1$d fichiers enregistrés</item>

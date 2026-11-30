@@ -157,6 +157,7 @@
     <string name="loading">Wird geladen… %1$d%%</string>
     <string name="loading_unknown">Wird geladen…</string>
     <string name="photo_unreadable">Dieses Foto kann nicht angezeigt werden</string>
+    <string name="video_unplayable">Dieses Video kann nicht abgespielt werden</string>
     <plurals name="saved_count">
         <item quantity="one">%1$d Datei gespeichert</item>
         <item quantity="other">%1$d Dateien gespeichert</item>

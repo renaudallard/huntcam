@@ -171,6 +171,7 @@
     <string name="loading">Загрузка… %1$d%%</string>
     <string name="loading_unknown">Загрузка…</string>
     <string name="photo_unreadable">Не удаётся показать это фото</string>
+    <string name="video_unplayable">Не удаётся воспроизвести это видео</string>
     <plurals name="saved_count">
         <item quantity="one">Сохранён %1$d файл</item>
         <item quantity="few">Сохранены %1$d файла</item>

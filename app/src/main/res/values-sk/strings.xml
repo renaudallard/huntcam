@@ -171,6 +171,7 @@
     <string name="loading">Načítava sa… %1$d%%</string>
     <string name="loading_unknown">Načítava sa…</string>
     <string name="photo_unreadable">Túto fotku nie je možné zobraziť</string>
+    <string name="video_unplayable">Toto video nie je možné prehrať</string>
     <plurals name="saved_count">
         <item quantity="one">Uložený %1$d súbor</item>
         <item quantity="few">Uložené %1$d súbory</item>
