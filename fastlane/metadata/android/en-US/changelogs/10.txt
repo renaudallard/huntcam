@@ -1,0 +1,5 @@
+• Pinch to zoom on videos while they play
+• Recording, saving, deleting and night view go on with the app in the background
+• TrailCam Go live sound fixed
+• Passwords and codes starred out in the log
+• Many fixes for leaving and switching cameras, night view, the video viewer and saved cameras

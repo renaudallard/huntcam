@@ -1,0 +1,33 @@
+HuntCam is one app for trail cameras that otherwise each need their own vendor app. It talks to the camera directly, over Bluetooth and the camera's own Wi-Fi: no account, no cloud, nothing sent anywhere else.
+
+<b>Cameras</b>
+• Cameras made for the Wildlife Cam app, tested on a WOLFANG WT03S
+• Cameras made for the TrailCam Go app, tested on a WOLFANG WT09
+
+<b>Live view</b>
+• Watch what the camera sees, pinch to zoom, full screen
+• Snap a photo or record a video
+• Night view: cameras that light their infrared only while recording record for as long as you watch, and the clips are deleted afterwards
+• Live sound on TrailCam Go cameras
+
+<b>Gallery</b>
+• The camera's photos and videos by day or by card folder, filtered by kind
+• Open a file full screen, play videos, pinch to zoom on photos and videos alike
+• Save to the phone or delete several files at once, with progress and a way to stop
+• Files already saved carry a mark; everything saved is listed in the app
+
+<b>Status and settings</b>
+• Model, firmware, battery (and the spare battery where there is one), card space and temperature
+• Every setting the camera's own app offers, with the camera clock set from the phone
+• Format the card, restore defaults, set the screen unlock code and app password on TrailCam Go cameras, update their firmware where they support it
+
+<b>Home screen</b>
+• All your cameras with what was known at the last connection, search and sort
+• Shortcuts straight to live view, gallery or settings, and keep a camera connected while you look at the others
+• Export and import your cameras, help, and a log you can share when something goes wrong
+
+HuntCam speaks English, Czech, Dutch, French, German, Italian, Japanese, Polish, Portuguese, Russian, Simplified Chinese, Slovak, Spanish and Turkish.
+
+HuntCam is open source (BSD 2-Clause): https://github.com/renaudallard/huntcam
+
+HuntCam is an independent project, not affiliated with WOLFANG or with the makers of the Wildlife Cam and TrailCam Go apps. Camera and app names are used only to say which cameras work with it.
