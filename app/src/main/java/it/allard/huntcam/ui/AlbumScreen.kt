@@ -26,6 +26,7 @@
  */
 package it.allard.huntcam.ui
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.util.Size
 import androidx.activity.compose.BackHandler
@@ -191,7 +192,12 @@ fun AlbumScreen(vm: AppViewModel, onBack: () -> Unit) {
                                 } else {
                                     val view = Intent(Intent.ACTION_VIEW).setDataAndType(item.uri, if (item.video) "video/*" else "image/*")
                                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    context.startActivity(view)
+                                    try {
+                                        context.startActivity(view)
+                                    } catch (_: ActivityNotFoundException) {
+                                        // Android's chooser then says that no app can open it.
+                                        context.startActivity(Intent.createChooser(view, null))
+                                    }
                                 }
                             },
                         ),
