@@ -176,7 +176,7 @@ internal class Handshake(private val version: BleVersion) {
             code = t.substring(12)
             listOf(Step.Ack("GETPD"))
         }
-        else -> listOf(Step.Fail("bad passphrase reply: $t"))
+        else -> listOf(Step.Fail("bad passphrase reply: ${loggable(t)}"))
     }
 
     private fun onBluetooth(t: String): List<Step> {
