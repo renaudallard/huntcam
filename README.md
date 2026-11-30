@@ -202,6 +202,11 @@ HUNTCAM_KEY_ALIAS=...
 HUNTCAM_KEY_PASSWORD=...
 ```
 
+For Google Play, `./gradlew bundleRelease` builds the App Bundle, signed
+the same way; `docs/play-store.md` walks through the Play Console, with the
+store listing in `fastlane/metadata/android/` and the privacy policy in
+`docs/PRIVACY.md`.
+
 Resource processing needs an x86-64 machine: the `aapt2` AGP downloads
 is an x86-64 binary, and Debian's arm64 one is too old for platform 36.
 
@@ -220,7 +225,9 @@ app/src/main/java/it/allard/huntcam/
   trailcam/  TrailCam Go driver: BLE wake, PPPP and ArLink protocol,
              settings
   ui/        Compose screens, VLC and MediaCodec live views
-docs/        protocol notes taken from the vendor apps
+docs/        protocol notes taken from the vendor apps, privacy policy,
+             Play Store guide, README pictures
+fastlane/    Play Store listing: texts, icon, feature graphic, screenshots
 tools/       osd_learn.py, which learns the glyphs of the temperature a
              Wildlife camera prints on its live picture
 ```
