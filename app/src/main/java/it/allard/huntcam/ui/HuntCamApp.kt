@@ -75,6 +75,8 @@ fun HuntCamApp(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit) {
                 when (page) {
                     Page.ADD -> AddScreen(vm, back)
                     Page.ALBUM -> AlbumScreen(vm, back)
+                    Page.HELP -> HelpScreen(back)
+                    Page.ABOUT -> AboutScreen(back)
                     Page.HOME -> {}
                 }
             }
@@ -85,7 +87,7 @@ fun HuntCamApp(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit) {
 }
 
 /** The screens reached from home. */
-enum class Page { HOME, ADD, ALBUM }
+enum class Page { HOME, ADD, ALBUM, HELP, ABOUT }
 
 /** The snackbar of a screen with nothing at its bottom. */
 @Composable

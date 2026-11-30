@@ -84,6 +84,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -106,6 +107,7 @@ import java.io.File
 fun HomeScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit, onPage: (Page) -> Unit) {
     val onAdd = { onPage(Page.ADD) }
     var more by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         uri?.let(vm::exportCameras)
     }
@@ -197,6 +199,27 @@ fun HomeScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit, onPage: 
                                 onClick = {
                                     more = false
                                     import.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.share_log)) },
+                                onClick = {
+                                    more = false
+                                    if (!shareLog(context)) vm.say(R.string.no_log)
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.help)) },
+                                onClick = {
+                                    more = false
+                                    onPage(Page.HELP)
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.about)) },
+                                onClick = {
+                                    more = false
+                                    onPage(Page.ABOUT)
                                 },
                             )
                         }

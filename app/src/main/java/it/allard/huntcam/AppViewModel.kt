@@ -1259,6 +1259,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return !_recording.value
     }
 
+    /** A word to the user from a screen. */
+    fun say(res: Int) = fail(res)
+
     private fun fail(res: Int) {
         _message.value = getApplication<Application>().getString(res)
     }

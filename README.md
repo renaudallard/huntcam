@@ -59,7 +59,8 @@ Early. The protocol code follows what the vendor apps do (see `docs/`).
    and password to join it by hand.
 
 Saved files go to `Pictures/HuntCam` and `Movies/HuntCam`; the home
-screen's menu lists them to open, share or delete.
+screen's menu lists them to open, share or delete. The same menu has
+connection help, an about page and a way to share the log.
 
 ## TrailCam Go cameras
 
@@ -80,7 +81,8 @@ playing them back, so they are saved as MP4, AVI ones included.
 The app keeps a log of everything it does with cameras: every BLE
 device heard while scanning, the BLE exchange (Wi-Fi passphrases and
 access codes are starred out), the Wi-Fi join, each HTTP request and
-live view events. It is meant for field tests, read back over adb:
+live view events. It is meant for field tests: share it from the home
+screen's menu, or read it back over adb:
 
 ```
 adb shell cat /sdcard/Android/data/it.allard.huntcam/files/huntcam.log

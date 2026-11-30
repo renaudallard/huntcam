@@ -68,6 +68,15 @@ object AppLog {
 
     fun e(tag: String, msg: String, t: Throwable? = null) = write(Log.ERROR, "E", tag, msg, t)
 
+    /** The log file, flushed: what a user shares from the app. */
+    fun current(): File? = synchronized(lock) {
+        try {
+            out?.flush()
+        } catch (_: IOException) {
+        }
+        file?.takeIf { it.isFile }
+    }
+
     /** Stars instead of a secret, keeping its length. */
     fun secret(s: String?): String = if (s == null) "null" else "*".repeat(s.length)
 
