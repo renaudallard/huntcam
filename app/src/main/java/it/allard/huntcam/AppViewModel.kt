@@ -448,14 +448,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 refreshStatus()
                 exclusive { readResolutions(cam) }
                 if (_night.value) {
-                    exclusive {
+                    val on = exclusive {
                         try {
                             applyMode(cam, CaptureMode.VIDEO) && cam.setRecording(true)
                         } catch (e: IOException) {
                             AppLog.w(TAG, "night view again", e)
+                            false
                         }
                     }
-                    _recording.value = true
+                    if (on) {
+                        _recording.value = true
+                    } else {
+                        // Not lit again: ended as the user would, its clips go.
+                        try {
+                            exclusive { endNight(cam) }
+                        } catch (e: IOException) {
+                            AppLog.w(TAG, "night view clean up", e)
+                        }
+                        fail(R.string.err_record)
+                    }
                 }
                 reconnects = 0
                 // A camera whose link drops is joined again by itself.
