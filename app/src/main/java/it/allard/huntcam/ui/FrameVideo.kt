@@ -62,7 +62,8 @@ fun FrameVideo(cam: Camera, modifier: Modifier = Modifier, onGrabber: (FrameGrab
     val view = remember { arrayOfNulls<SurfaceView>(1) }
     val current = remember { arrayOfNulls<FrameDecoder>(1) }
     DisposableEffect(Unit) {
-        onGrabber { view[0]?.let { copySurface(it) } }
+        // At the size the camera sends, whatever the zoom.
+        onGrabber { view[0]?.let { v -> current[0].let { d -> copySurface(v, width = d?.frameWidth ?: 0, height = d?.frameHeight ?: 0) } } }
         onDispose { onGrabber(null) }
     }
     AndroidView(
@@ -119,8 +120,16 @@ private class FrameDecoder(private val surface: Surface) : FrameSink {
     private var running = true
     private var codec: MediaCodec? = null
     private var mime = ""
+
+    @Volatile
     private var width = 0
+
+    @Volatile
     private var height = 0
+
+    /** The size of the frames shown, 0 before the first. */
+    val frameWidth get() = width
+    val frameHeight get() = height
     private var dropped = 0
     private val worker = Thread(::loop, "frame-decoder").apply { start() }
 

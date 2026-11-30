@@ -41,15 +41,19 @@ import kotlin.coroutines.resume
 typealias FrameGrabber = suspend () -> Bitmap?
 
 /**
- * What [v] shows from [top] (a fraction of its height) down, at the
- * surface's own size, or null before the first frame.
+ * What [v] shows from [top] (a fraction of its height) down, or null
+ * before the first frame: at the surface's own size, or scaled to
+ * [width] by [height] for the whole surface when given, so a view made
+ * larger to zoom does not make the copy larger.
  */
-internal suspend fun copySurface(v: SurfaceView, top: Float = 0f): Bitmap? {
+internal suspend fun copySurface(v: SurfaceView, top: Float = 0f, width: Int = 0, height: Int = 0): Bitmap? {
     val r = v.holder.surfaceFrame
     val y = (r.height() * top).toInt()
     if (r.width() <= 0 || r.height() - y < 1 || !v.holder.surface.isValid) return null
     val src = Rect(0, y, r.width(), r.height())
-    val b = Bitmap.createBitmap(src.width(), src.height(), Bitmap.Config.ARGB_8888)
+    val w = if (width > 0) width else src.width()
+    val h = if (height > 0) maxOf(1, (height * (1 - top)).toInt()) else src.height()
+    val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     return suspendCancellableCoroutine { k ->
         PixelCopy.request(v, src, b, { result -> k.resume(if (result == PixelCopy.SUCCESS) b else null) }, MAIN)
     }
