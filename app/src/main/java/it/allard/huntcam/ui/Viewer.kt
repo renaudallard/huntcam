@@ -27,15 +27,14 @@
 
 package it.allard.huntcam.ui
 
-import android.widget.MediaController
-import android.widget.VideoView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.TransformableState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -70,6 +69,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -196,8 +196,6 @@ private fun Loading(percent: Int) {
 }
 
 /** The photo, scaled to the screen, pinch to zoom. */
-// canPan lets a swipe at normal size reach the viewer, it is still marked experimental.
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Photo(file: File) {
     var unreadable by remember(file) { mutableStateOf(false) }
@@ -206,10 +204,43 @@ private fun Photo(file: File) {
         unreadable = value == null
     }
     if (unreadable) return Text(stringResource(R.string.photo_unreadable), color = Hint)
-    var scale by remember(file) { mutableFloatStateOf(1f) }
-    var offset by remember(file) { mutableStateOf(Offset.Zero) }
-    var box by remember { mutableStateOf(IntSize.Zero) }
-    val zoom = rememberTransformableState { z, pan, _ ->
+    val zoom = rememberZoom(file)
+    img?.let {
+        Image(it, contentDescription = null, modifier = Modifier.fillMaxSize().zoomable(zoom))
+    } ?: CircularProgressIndicator(color = Color.White)
+}
+
+/**
+ * The video, pinch to zoom, a tap shows its controls. The view is made
+ * as soon as the viewer opens and gets the file once fetched: a video view
+ * added after the screen had been still for a few seconds never got its
+ * surface, so long downloads stayed black.
+ */
+@Composable
+private fun Video(file: File?) {
+    val zoom = rememberZoom(file)
+    var player by remember { mutableStateOf<VideoPlayer?>(null) }
+    AndroidView(
+        factory = { ctx -> VideoPlayer(ctx).also { player = it } },
+        update = { v ->
+            if (v.tag != file) {
+                v.tag = file
+                // Moving on to another video: the last one stops while it loads.
+                v.play(file)
+            }
+        },
+        onRelease = { it.release() },
+        modifier = Modifier.fillMaxSize().zoomable(zoom) { player?.toggleControls() },
+    )
+}
+
+/** Pinch zoom and pan of what the viewer shows, back to normal for each file. */
+private class Zoom {
+    var scale by mutableFloatStateOf(1f)
+    var offset by mutableStateOf(Offset.Zero)
+    var box = IntSize.Zero
+
+    val transform = TransformableState { z, pan, _ ->
         scale = (scale * z).coerceIn(1f, MAX_ZOOM)
         // No further than the edges of the zoomed picture.
         val mx = box.width * (scale - 1) / 2
@@ -217,48 +248,34 @@ private fun Photo(file: File) {
         val o = offset + pan
         offset = Offset(o.x.coerceIn(-mx, mx), o.y.coerceIn(-my, my))
     }
-    img?.let {
-        Image(
-            it,
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize().onSizeChanged { box = it }.transformable(zoom, canPan = { scale > 1f }).graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                translationX = offset.x
-                translationY = offset.y
-            },
-        )
-    } ?: CircularProgressIndicator(color = Color.White)
+
+    fun reset() {
+        scale = 1f
+        offset = Offset.Zero
+    }
 }
 
-/**
- * The video with the platform player and its controls. The view is made
- * as soon as the viewer opens and gets the file once fetched: a VideoView
- * added after the screen had been still for a few seconds never got its
- * surface, so long downloads stayed black.
- */
 @Composable
-private fun Video(file: File?) {
-    AndroidView(
-        factory = { ctx ->
-            VideoView(ctx).apply {
-                val controls = MediaController(ctx)
-                controls.setAnchorView(this)
-                setMediaController(controls)
-                setOnPreparedListener { start() }
-            }
-        },
-        update = { v ->
-            if (v.tag != file) {
-                v.tag = file
-                // Moving on to another video: the last one stops while it loads.
-                if (file != null) v.setVideoPath(file.path) else v.stopPlayback()
-            }
-        },
-        onRelease = { it.stopPlayback() },
-        modifier = Modifier.fillMaxWidth(),
-    )
-}
+private fun rememberZoom(key: Any?) = remember(key) { Zoom() }
+
+/*
+ * Pinch to zoom within its own box, double tap for the whole picture again.
+ * Panning only once zoomed lets a swipe at normal size reach the viewer, to
+ * change file.
+ */
+// canPan is still marked experimental.
+@OptIn(ExperimentalFoundationApi::class)
+private fun Modifier.zoomable(zoom: Zoom, onTap: (() -> Unit)? = null) =
+    onSizeChanged { zoom.box = it }
+        .clipToBounds()
+        .pointerInput(zoom) { detectTapGestures(onTap = onTap?.let { tap -> { tap() } }, onDoubleTap = { zoom.reset() }) }
+        .transformable(zoom.transform, canPan = { zoom.scale > 1f })
+        .graphicsLayer {
+            scaleX = zoom.scale
+            scaleY = zoom.scale
+            translationX = zoom.offset.x
+            translationY = zoom.offset.y
+        }
 
 private const val PHOTO_PX = 2048
 private const val MAX_ZOOM = 5f
