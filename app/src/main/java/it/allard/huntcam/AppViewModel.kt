@@ -929,13 +929,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun albumDeleteRequest(items: List<AlbumItem>): IntentSender =
         MediaStore.createDeleteRequest(getApplication<Application>().contentResolver, items.map { it.uri }).intentSender
 
-    /** Hear the camera's live sound, or stop. */
+    /*
+     * Hear the camera's live sound, or stop. Not a command: the sound comes
+     * with the live stream, which pausing live view would stop.
+     */
     fun toggleSound() {
+        val cam = _camera.value ?: return
         val on = !_sound.value
-        command {
-            it.setLiveSound(on)
-            _sound.value = on
-        }
+        _sound.value = on
+        viewModelScope.launch { cam.setLiveSound(on) }
     }
 
     private var phoneRecording: File? = null
