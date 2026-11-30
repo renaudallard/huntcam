@@ -185,7 +185,8 @@ fun Viewer(vm: AppViewModel, preview: AppViewModel.Preview, snackbar: SnackbarHo
 // A swipe longer than this part of the width changes file.
 private const val SWIPE_PART = 6
 
-private val TIME: DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
+// Made at each use: the app's language may change while it runs.
+private val TIME: DateTimeFormatter get() = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
 
 @Composable
 private fun Loading(percent: Int) {

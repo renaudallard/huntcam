@@ -113,4 +113,5 @@ fun StatusTab(vm: AppViewModel, info: CameraInfo) {
     }
 }
 
-private val CLOCK: DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
+// Made at each use: the app's language may change while it runs.
+private val CLOCK: DateTimeFormatter get() = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)

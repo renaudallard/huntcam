@@ -248,8 +248,9 @@ private fun GroupHeader(title: String, count: Int) {
     }
 }
 
-private val DAY: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)
-private val HOUR: DateTimeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+// Made at each use: the app's language may change while it runs.
+private val DAY: DateTimeFormatter get() = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)
+private val HOUR: DateTimeFormatter get() = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
