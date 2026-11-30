@@ -98,7 +98,6 @@ carry a command specific result field (`cmdRet`, `delRet`, `formatRet`,
 |---|---|---|---|
 | 512 | get device info | none | see below |
 | 513 | set device info | any subset of the fields below | |
-| 514 | change password | `oldPsw`, `newPsw` | `changePswRet` |
 | 514 | change the login password | `oldPsw`, `newPsw` (`admin` turns it off) | `changePswRet` (0 done) |
 | 517 | factory reset | none | |
 | 518 | format SD card | none | `formatRet`, `sdTotalMB`, `sdFreeMB` |
