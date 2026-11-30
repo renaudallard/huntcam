@@ -1248,10 +1248,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (_preview.value?.file?.id in gone) closeView()
                 val left = files.size - gone.size
                 val res = getApplication<Application>().resources
-                _message.value = when {
-                    stopped -> res.getQuantityString(R.plurals.delete_stopped, gone.size, gone.size)
-                    left > 0 -> res.getQuantityString(R.plurals.err_delete, left, left)
-                    else -> null
+                // Nothing to say on success: a message shown meanwhile stays.
+                when {
+                    stopped -> _message.value = res.getQuantityString(R.plurals.delete_stopped, gone.size, gone.size)
+                    left > 0 -> _message.value = res.getQuantityString(R.plurals.err_delete, left, left)
                 }
             }
         }
