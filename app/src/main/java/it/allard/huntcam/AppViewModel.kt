@@ -391,7 +391,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!preflight()) return
         // Another camera still connected from the home screen: power it down.
         _camera.value?.takeIf { _home.value && it.state.value is CameraState.Connected }?.let { old ->
-            viewModelScope.launch { old.disconnect() }
+            // Its night view clips go too, as when it is left from its own screen.
+            val night = _night.value
+            viewModelScope.launch {
+                if (night) {
+                    try {
+                        exclusive { endNight(old, force = true) }
+                    } catch (e: IOException) {
+                        AppLog.w(TAG, "night view clean up", e)
+                    }
+                }
+                old.disconnect()
+            }
         }
         // A reconnection leaves the user where they are.
         if (!auto) _home.value = false
@@ -411,7 +422,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _savedIds.value = savedFiles.getStringSet(found.device.address, null).orEmpty().toSet()
         _settings.value = null
         _sound.value = false
-        _night.value = false
+        // Night view goes on after a dropped link (auto reconnects the same camera), and cleans up when it ends.
+        if (!auto) _night.value = false
         _photoCount.value = null
         _resolutions.value = emptyMap()
         _status.value = null
@@ -429,6 +441,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 remember(found, it.info)
                 refreshStatus()
                 exclusive { readResolutions(cam) }
+                if (_night.value) {
+                    exclusive {
+                        try {
+                            applyMode(cam, CaptureMode.VIDEO) && cam.setRecording(true)
+                        } catch (e: IOException) {
+                            AppLog.w(TAG, "night view again", e)
+                        }
+                    }
+                    _recording.value = true
+                }
                 reconnects = 0
                 // A camera whose link drops is joined again by itself.
                 launch {
@@ -766,8 +788,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun endNight(cam: Camera) {
-        if (!_night.value) return
+    /* [force] for a camera left behind, whose night view the screen no longer shows. */
+    private suspend fun endNight(cam: Camera, force: Boolean = false) {
+        if (!_night.value && !force) return
         _night.value = false
         AppLog.i(TAG, "night view off")
         try {
