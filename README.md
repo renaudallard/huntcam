@@ -10,6 +10,7 @@
   <img src="https://img.shields.io/badge/Kotlin-2.2-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.2">
   <img src="https://img.shields.io/badge/Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose">
   <img src="https://img.shields.io/badge/ABI-arm64--v8a-2C3E50" alt="arm64-v8a">
+  <a href="https://www.paypal.me/RenaudAllard"><img src="https://img.shields.io/badge/PayPal-Donate-blue.svg?logo=paypal&logoColor=white" alt="Donate with PayPal"></a>
 </p>
 
 One Android app for trail cameras that otherwise each need their own
