@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only the app log is shared, from the app's own external files folder. -->
+<!-- Only the app log is shared: in the app's external files folder, or its internal one without external storage. -->
 <paths>
     <external-files-path name="log" path="." />
+    <files-path name="log_internal" path="." />
 </paths>

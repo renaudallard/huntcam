@@ -111,7 +111,12 @@ fun AboutScreen(onBack: () -> Unit) {
 /** Hand the log to another app; false when there is no log yet. */
 fun shareLog(context: Context): Boolean {
     val f = AppLog.current() ?: return false
-    val uri = FileProvider.getUriForFile(context, context.packageName + ".files", f)
+    val uri = try {
+        FileProvider.getUriForFile(context, context.packageName + ".files", f)
+    } catch (e: IllegalArgumentException) {
+        AppLog.w("info", "share log", e)
+        return false
+    }
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(send, null))
