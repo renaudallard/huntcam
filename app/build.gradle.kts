@@ -65,6 +65,11 @@ android {
         compose = true
     }
 
+    // Lets Android 13 and newer offer HuntCam's languages in the app's settings.
+    androidResources {
+        generateLocaleConfig = true
+    }
+
     // AppLog goes to android.util.Log, a stub on the JVM: let it do nothing.
     testOptions {
         unitTests.isReturnDefaultValues = true

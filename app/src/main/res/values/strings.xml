@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">HuntCam</string>
+    <string name="app_name" translatable="false">HuntCam</string>
 
     <!-- Home -->
     <string name="permissions_needed">HuntCam needs Bluetooth to find and wake cameras, and nearby Wi-Fi access to join them.</string>
@@ -12,19 +12,19 @@
     <string name="forget">Forget</string>
     <string name="forget_title">Forget %1$s?</string>
     <string name="forget_body">It leaves the list until you add it again.</string>
-    <string name="brand_wildlife">Wildlife Cam</string>
-    <string name="brand_trailcam">TrailCam Go</string>
+    <string name="brand_wildlife" translatable="false">Wildlife Cam</string>
+    <string name="brand_trailcam" translatable="false">TrailCam Go</string>
     <string name="last_connected">Connected %1$s</string>
     <string name="nearby">Nearby, %1$d dBm</string>
     <string name="not_nearby">Not nearby</string>
     <string name="battery">Battery %1$d%%</string>
     <string name="battery_charging">Battery %1$d%%, charging</string>
     <string name="charging">Charging</string>
-    <string name="level">%1$d%%</string>
+    <string name="level" translatable="false">%1$d%%</string>
     <string name="level_charging">%1$d%%, charging</string>
     <string name="sd_free">%1$s free</string>
     <string name="sd_free_of">%1$s free of %2$s</string>
-    <string name="temperature">%1$d °C / %2$d °F</string>
+    <string name="temperature" translatable="false">%1$d °C / %2$d °F</string>
 
     <!-- Add device -->
     <string name="scanning_hint">Turn the camera on and keep it close to the phone.</string>
@@ -84,7 +84,7 @@
     <string name="help_log_title">Still stuck</string>
     <string name="help_log">HuntCam logs what it does with cameras, with Wi-Fi passwords and codes starred out. Share the log from the home screen\'s menu with whoever helps you.</string>
     <string name="about">About</string>
-    <string name="about_version">%1$s %2$s</string>
+    <string name="about_version" translatable="false">%1$s %2$s</string>
     <string name="about_text">One app for trail cameras that otherwise each need their own vendor app: Wildlife Cam and TrailCam Go cameras. https://github.com/renaudallard/huntcam</string>
     <string name="about_license">BSD 2-Clause licence. Live view uses libVLC, under the LGPL 2.1.</string>
     <string name="export_cameras">Export cameras</string>

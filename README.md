@@ -58,6 +58,11 @@ Early. The protocol code follows what the vendor apps do (see `docs/`).
    phone cannot join a camera's Wi-Fi, the failure screen gives its name
    and password to join it by hand.
 
+HuntCam speaks English, Czech, Dutch, French, German, Italian,
+Japanese, Polish, Portuguese, Russian, Simplified Chinese, Slovak,
+Spanish and Turkish, following the phone's language or the one chosen
+for it in Android's app settings.
+
 Saved files go to `Pictures/HuntCam` and `Movies/HuntCam`; the home
 screen's menu lists them to open, share or delete. The same menu has
 connection help, an about page and a way to share the log.
