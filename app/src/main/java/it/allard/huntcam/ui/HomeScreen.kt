@@ -71,7 +71,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -93,6 +92,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.allard.huntcam.AppViewModel
 import it.allard.huntcam.R
@@ -126,10 +126,11 @@ fun HomeScreen(vm: AppViewModel, granted: Boolean, onGrant: () -> Unit, onPage: 
     var forgetting by remember { mutableStateOf<SavedCamera?>(null) }
     var renaming by remember { mutableStateOf<SavedCamera?>(null) }
     var details by remember { mutableStateOf<SavedCamera?>(null) }
+    // Not in the background: the scan would go on for as long as the process lives.
     if (granted) {
-        DisposableEffect(Unit) {
+        LifecycleStartEffect(Unit) {
             vm.watchNearby()
-            onDispose { vm.stopWatching() }
+            onStopOrDispose { vm.stopWatching() }
         }
     }
     Scaffold(
