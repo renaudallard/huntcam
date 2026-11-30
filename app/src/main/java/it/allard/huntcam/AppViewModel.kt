@@ -377,7 +377,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Connect again to the camera of the screen, after a failure. */
     fun retry() {
-        target?.let { connect(it) }
+        // With the name typed for a new camera, should the first try have failed.
+        target?.let { connect(it, newAlias) }
     }
 
     private fun connect(found: FoundCamera, auto: Boolean) {
