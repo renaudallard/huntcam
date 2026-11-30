@@ -198,7 +198,7 @@
     <string name="set_resolution">Rozlišení videa</string>
     <string name="set_resolution_day">Rozlišení videa (den)</string>
     <string name="set_resolution_night">Rozlišení videa (noc)</string>
-    <string name="set_burst">Fotek na spuštění</string>
+    <string name="set_burst">Počet fotek na spuštění</string>
     <plurals name="set_photos">
         <item quantity="one">%d fotka</item>
         <item quantity="few">%d fotky</item>
@@ -228,7 +228,7 @@
     <string name="set_time_format">Formát času</string>
     <string name="set_12h">12 hodin</string>
     <string name="set_24h">24 hodin</string>
-    <string name="set_date_stamp">Razítko data</string>
+    <string name="set_date_stamp">Datumové razítko</string>
     <string name="set_camera_name">Název kamery</string>
     <string name="set_camera_name_hint">Až 12 písmen a číslic</string>
     <string name="set_wifi_off">Vypnout Wi-Fi po</string>
