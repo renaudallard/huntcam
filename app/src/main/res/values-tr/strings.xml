@@ -11,8 +11,8 @@
     <string name="forget_title">%1$s unutulsun mu?</string>
     <string name="forget_body">Tekrar ekleyene kadar listeden çıkarılır.</string>
     <string name="last_connected">Son bağlantı: %1$s</string>
-    <string name="nearby">Yakında, %1$d dBm</string>
-    <string name="not_nearby">Yakında değil</string>
+    <string name="nearby">Yakınlarda, %1$d dBm</string>
+    <string name="not_nearby">Yakınlarda değil</string>
     <string name="battery">Pil %%%1$d</string>
     <string name="battery_charging">Pil %%%1$d, şarj oluyor</string>
     <string name="charging">Şarj oluyor</string>
@@ -234,7 +234,7 @@
     <string name="firmware_update">Donanım yazılımını güncelle</string>
     <string name="firmware_hint">Telefondaki, bu kameraya ait bir donanım yazılımı dosyasından</string>
     <string name="firmware_confirm_title">Kameranın donanım yazılımı güncellensin mi?</string>
-    <string name="firmware_confirm">%1$s, %2$s. Yalnızca bu kamera modeli için hazırlanmış bir dosya kullanın: dosya denetlenmez ve yanlış bir dosya kamerayı kullanılamaz hale getirebilir. Kamerayı yakında ve açık tutun. Gönderme bir dakikaya kadar sürer, ardından kamera yazılımı yükler ve yeniden başlar.</string>
+    <string name="firmware_confirm">%1$s, %2$s. Yalnızca bu kamera modeli için hazırlanmış bir dosya kullanın: dosya denetlenmez ve yanlış bir dosya kamerayı kullanılamaz hale getirebilir. Kamerayı yakın ve açık tutun. Gönderme bir dakikaya kadar sürer, ardından kamera yazılımı yükler ve yeniden başlar.</string>
     <string name="firmware_progress_title">Donanım yazılımı güncelleniyor</string>
     <string name="firmware_sent">Gönderildi: %%%1$d</string>
     <string name="firmware_applied">Kameranın aldığı: %%%1$d</string>
