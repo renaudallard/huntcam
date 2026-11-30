@@ -68,7 +68,7 @@
     <string name="help_on_title">Zapnite kameru</string>
     <string name="help_on">Prepnite jej vypínač do polohy ON alebo SETUP podľa návodu. Vypnutá kamera alebo kamera vo vlastnej ponuke cez Bluetooth neodpovedá.</string>
     <string name="help_close_title">Zostaňte blízko</string>
-    <string name="help_close">Držte telefón zhruba do 10 m od kamery, bez prekážok medzi nimi. Bluetooth kameru prebudí a telefón sa potom pripojí k jej vlastnej Wi-Fi.</string>
+    <string name="help_close">Držte telefón zhruba do 10 m od kamery, bez prekážok medzi nimi. Bluetooth kameru prebudí a telefón sa potom pripojí k jej vlastnej sieti Wi-Fi.</string>
     <string name="help_battery_title">Skontrolujte batérie</string>
     <string name="help_battery">Pod zhruba 15 percentami môže kamera odmietnuť zapnúť Wi-Fi, aby zvyšok energie ušetrila na vlastnú prácu.</string>
     <string name="help_phone_title">Skontrolujte telefón</string>
@@ -105,7 +105,7 @@
     <string name="name_back">Za domom</string>
     <string name="search_cameras">Hľadať kamery</string>
     <string name="sort">Zoradiť</string>
-    <string name="sort_recent">Naposledy pripojené prvé</string>
+    <string name="sort_recent">Najprv naposledy pripojené</string>
     <string name="sort_name">Podľa názvu</string>
     <string name="details_as_of">Stav pri poslednom pripojení, %1$s</string>
     <string name="status_firmware">Firmvér</string>
@@ -226,12 +226,12 @@
     <string name="set_timer_start">Začiatok obdobia %1$d</string>
     <string name="set_timer_end">Koniec obdobia %1$d</string>
     <string name="set_time_format">Formát času</string>
-    <string name="set_12h">12 hodín</string>
-    <string name="set_24h">24 hodín</string>
+    <string name="set_12h">12-hodinový</string>
+    <string name="set_24h">24-hodinový</string>
     <string name="set_date_stamp">Pečiatka dátumu</string>
     <string name="set_camera_name">Názov kamery</string>
     <string name="set_camera_name_hint">Až 12 písmen a číslic</string>
-    <string name="set_wifi_off">Vypnúť Wi-Fi po</string>
+    <string name="set_wifi_off">Automatické vypnutie Wi-Fi</string>
     <plurals name="set_minutes">
         <item quantity="one">%d minúta</item>
         <item quantity="few">%d minúty</item>
@@ -247,7 +247,7 @@
     <string name="set_app_password">Heslo na prístup aplikácií</string>
     <string name="set_app_password_hint">Až 63 znakov, bez medzier</string>
     <string name="set_app_password_warning">Aplikácie budú na pripojenie potrebovať toto heslo, HuntCam ho uloží v tomto telefóne. Ak ho zabudnete, odstráni ho iba obnovenie výrobných nastavení kamery.</string>
-    <string name="secret_new">Nový</string>
+    <string name="secret_new">Nová hodnota</string>
     <string name="secret_again">Znova</string>
     <string name="secret_mismatch">Hodnoty sa nezhodujú</string>
     <string name="secret_off">Vypnúť</string>
@@ -325,12 +325,12 @@
     <string name="err_download">%1$s sa nepodarilo uložiť: %2$s</string>
     <string name="err_open">%1$s sa nepodarilo otvoriť: %2$s</string>
     <string name="err_setting">Kamera zmenu odmietla</string>
-    <string name="err_wifi_off">Wi-Fi je vypnutá: zapnite ju, aby ste sa spojili s kamerou</string>
+    <string name="err_wifi_off">Wi-Fi je vypnuté: zapnite ho, aby ste sa spojili s kamerou</string>
     <string name="warn_location_off">Poloha je vypnutá, kamera sa nemusí nájsť</string>
     <string name="warn_vpn">Je zapnutá VPN, kvôli nej môže byť kamera nedostupná</string>
     <string name="stop_recording_first">Najprv zastavte nahrávanie</string>
     <string name="try_again">Skúsiť znova</string>
-    <string name="leave_title">Odpojiť od %1$s?</string>
+    <string name="leave_title">Odpojiť sa od %1$s?</string>
     <string name="leave_body">Živý náhľad a prenosy sa zastavia a kamera sa vráti k stráženiu.</string>
     <string name="join_by_hand">Alebo sa pripojte k Wi-Fi kamery v nastaveniach Androidu a skúste to znova:</string>
     <string name="wifi_network">Sieť</string>
@@ -346,7 +346,7 @@
     <string name="previous">Predchádzajúci</string>
     <string name="next">Ďalší</string>
     <string name="rename">Premenovať</string>
-    <string name="rename_hint">Prázdne pre vlastný názov, %1$s</string>
+    <string name="rename_hint">Prázdne pre pôvodný názov, %1$s</string>
     <string name="sound_on">Zvuk zapnutý</string>
     <string name="sound_off">Zvuk vypnutý</string>
     <string name="alert_battery_low">Slabá batéria kamery</string>
