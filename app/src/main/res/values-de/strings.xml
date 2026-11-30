@@ -307,7 +307,7 @@
     <string name="stop_recording_first">Zuerst die Aufnahme beenden</string>
     <string name="try_again">Erneut versuchen</string>
     <string name="leave_title">Verbindung mit %1$s trennen?</string>
-    <string name="leave_body">Liveansicht und Übertragungen werden beendet, und die Kamera überwacht wieder.</string>
+    <string name="leave_body">Liveansicht und Übertragungen werden beendet, und die Kamera kehrt zur Überwachung zurück.</string>
     <string name="join_by_hand">Oder verbinde dich in den Android-Einstellungen mit dem WLAN der Kamera und versuche es dann erneut:</string>
     <string name="wifi_network">Netzwerk</string>
     <string name="wifi_password">Passwort</string>
@@ -326,5 +326,5 @@
     <string name="sound_on">Ton an</string>
     <string name="sound_off">Ton aus</string>
     <string name="alert_battery_low">Kamerabatterie schwach</string>
-    <string name="alert_power_off">Die Kamera schaltet sich bald aus: Ihre Batterie ist leer</string>
+    <string name="alert_power_off">Die Kamera schaltet sich bald aus: ihre Batterie ist leer</string>
 </resources>
