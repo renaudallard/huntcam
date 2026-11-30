@@ -51,7 +51,12 @@ class CameraWifi private constructor(
 ) {
     fun release() {
         AppLog.i(TAG, "release")
-        cm.bindProcessToNetwork(null)
+        // A connection made since, even to the same network, may hold the binding by now.
+        synchronized(CameraWifi) {
+            if (owner !== this) return@synchronized
+            owner = null
+            cm.bindProcessToNetwork(null)
+        }
         unregister(cm, callback)
     }
 
@@ -120,7 +125,7 @@ class CameraWifi private constructor(
                 unregister(cm, callback)
                 throw IOException("could not bind to camera Wi-Fi")
             }
-            return CameraWifi(cm, callback)
+            return bound(cm, callback)
         }
 
         /*
@@ -163,7 +168,16 @@ class CameraWifi private constructor(
                 return null
             }
             AppLog.i(TAG, "already on '$ssid' as $network")
-            return CameraWifi(cm, callback)
+            return bound(cm, callback)
+        }
+
+        // The connection the process is bound for.
+        private var owner: CameraWifi? = null
+
+        private fun bound(cm: ConnectivityManager, cb: ConnectivityManager.NetworkCallback): CameraWifi {
+            val w = CameraWifi(cm, cb)
+            synchronized(CameraWifi) { owner = w }
+            return w
         }
 
         private fun unregister(cm: ConnectivityManager, cb: ConnectivityManager.NetworkCallback) {
