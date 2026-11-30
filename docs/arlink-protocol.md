@@ -145,6 +145,9 @@ one, `emergencyBatPercent` the spare (over 100 when none is in), and
 | 257 | stop talk | none |
 | 523 | change stream | `streamType` (used on 4G live view) |
 
+A WT09 acts on 260 and 261 but sends no reply to either: the AAC simply
+starts or stops coming in the live frames.
+
 Frames arrive on channel 1.
 
 ### Capture

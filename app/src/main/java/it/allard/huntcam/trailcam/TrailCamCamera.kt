@@ -339,14 +339,16 @@ class TrailCamCamera(
 
     /*
      * The camera sends sound after 260, wanted to hear it or to record it.
-     * One at a time: a call deciding while another's command is on its way
-     * would go by a state about to change.
+     * A WT09 never answers 260, so it goes without waiting, as 261 does.
+     * One at a time: a call deciding while another sends would go by a
+     * state about to change.
      */
     private suspend fun audio() = audioLock.withLock {
         val want = sound || ArLink.recorder != null
-        if (want == audioOn || handle < 0) return@withLock
+        val h = handle
+        if (want == audioOn || h < 0) return@withLock
         try {
-            cmd(if (want) CMD_START_AUDIO else CMD_STOP_AUDIO)
+            ArLink.post(h, JSONObject().put("cmdId", if (want) CMD_START_AUDIO else CMD_STOP_AUDIO))
             audioOn = want
         } catch (e: IOException) {
             AppLog.w(TAG, "audio $want", e)

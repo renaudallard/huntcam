@@ -256,20 +256,26 @@ internal object ArLink {
         val reply = CompletableDeferred<JSONObject>()
         replies[s] = reply
         try {
-            val text = loggable(json)
-            // The camera checks the token its login reply gave.
-            if (!json.has("token")) json.put("token", l.token)
-            val cmd = json.optInt("cmdId")
-            if (cmd == CMD_START_PLAYBACK) l.waitStart = true
-            l.session.write(CH_COMMAND, commandMessage(json.toString(), s))
-            AppLog.i(TAG, "send seq $s: $text")
+            send(l, json, s)
             val answer = withTimeoutOrNull(timeoutMs) { reply.await() }
-                ?: throw IOException("camera did not answer command $cmd")
+                ?: throw IOException("camera did not answer command ${json.optInt("cmdId")}")
             AppLog.i(TAG, "reply seq $s: ${answer.toString().take(600)}")
             return answer
         } finally {
             replies.remove(s)
         }
+    }
+
+    /* Send [json] and go on: a WT09 acts on 260 and 261 but never answers them. */
+    fun post(handle: Int, json: JSONObject) = send(current(handle), json, seq.incrementAndGet())
+
+    private fun send(l: Link, json: JSONObject, s: Int) {
+        val text = loggable(json)
+        // The camera checks the token its login reply gave.
+        if (!json.has("token")) json.put("token", l.token)
+        if (json.optInt("cmdId") == CMD_START_PLAYBACK) l.waitStart = true
+        l.session.write(CH_COMMAND, commandMessage(json.toString(), s))
+        AppLog.i(TAG, "send seq $s: $text")
     }
 
     /**
