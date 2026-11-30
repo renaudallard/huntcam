@@ -417,8 +417,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         stopScan()
         stopWatching()
         val cam = found.open(getApplication(), viewModelScope)
+        val same = target?.device?.address == found.device.address
         // Unfiltered for another camera; the same one, reconnected, keeps it.
-        if (target?.device?.address != found.device.address) _filter.value = null
+        if (!same) _filter.value = null
         target = found
         _camera.value = cam
         _recording.value = false
@@ -427,8 +428,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _savedIds.value = savedFiles.getStringSet(found.device.address, null).orEmpty().toSet()
         _settings.value = null
         _sound.value = false
-        // Night view goes on after a dropped link (auto reconnects the same camera), and cleans up when it ends.
-        if (!auto) _night.value = false
+        // Night view goes on with the same camera joined again, by itself or by the user, and cleans up when it ends.
+        if (!same) _night.value = false
         _photoCount.value = null
         _resolutions.value = emptyMap()
         _status.value = null
