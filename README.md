@@ -186,11 +186,12 @@ The camera only speaks plain HTTP, so cleartext traffic is allowed.
 ./gradlew assembleDebug
 ```
 
-The APK lands at `app/build/outputs/apk/debug/huntcam-X.Y.Z.apk`. The
+The APK lands at `app/build/outputs/apk/debug/huntcam-YYYY.MM.N.apk`:
+versions are the year, the month and the release within that month. The
 debug build uses the application id `it.allard.huntcam.debug`.
 
 `./gradlew assembleRelease` builds
-`app/build/outputs/apk/release/huntcam-X.Y.Z.apk`, signed when these
+`app/build/outputs/apk/release/huntcam-YYYY.MM.N.apk`, signed when these
 Gradle properties are set (typically in `~/.gradle/gradle.properties`),
 unsigned otherwise:
 
