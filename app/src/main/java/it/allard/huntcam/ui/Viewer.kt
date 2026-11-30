@@ -104,7 +104,11 @@ fun Viewer(vm: AppViewModel, preview: AppViewModel.Preview, snackbar: SnackbarHo
     val busy by vm.busy.collectAsStateWithLifecycle()
     var confirm by remember { mutableStateOf(false) }
     val file = preview.file
-    val time by produceState(file.time, file.id) { value = vm.captureTime(file) }
+    // The last file's time must not stay under this one's name while it is read.
+    val time by produceState(file.time, file.id) {
+        value = file.time
+        value = vm.captureTime(file)
+    }
     BackHandler { vm.closeView() }
 
     // Swallow touches so the gallery under it stays still.
