@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Home -->
-    <string name="permissions_needed">HuntCam 需要使用 Bluetooth 来查找和唤醒相机，并需要访问附近的 Wi-Fi 以连接相机。</string>
+    <string name="permissions_needed">HuntCam 需要使用蓝牙来查找和唤醒相机，并需要访问附近的 WLAN 以连接相机。</string>
     <string name="grant">授予权限</string>
     <string name="add_device">添加设备</string>
     <string name="no_devices">没有可用的设备</string>
@@ -28,9 +28,9 @@
     <string name="signal">信号 %1$d dBm</string>
 
     <!-- Connect -->
-    <string name="step_bluetooth">正在通过 Bluetooth 连接…</string>
-    <string name="step_waking">正在等待相机 Wi-Fi 启动…</string>
-    <string name="step_wifi">正在连接相机 Wi-Fi…</string>
+    <string name="step_bluetooth">正在通过蓝牙连接…</string>
+    <string name="step_waking">正在等待相机 WLAN 启动…</string>
+    <string name="step_wifi">正在连接相机 WLAN…</string>
     <string name="step_sync">正在设置相机时钟…</string>
     <string name="step_code">正在等待访问码…</string>
     <string name="step_password">正在等待相机密码…</string>
@@ -49,7 +49,7 @@
     <string name="tab_status">状态</string>
     <string name="tab_settings">设置</string>
     <string name="status_device_id">设备 ID</string>
-    <string name="status_ble">Bluetooth 版本</string>
+    <string name="status_ble">蓝牙版本</string>
     <string name="status_clock">相机时钟</string>
     <string name="record">录像</string>
     <string name="stop">停止</string>
@@ -57,7 +57,7 @@
     <string name="full_screen">全屏</string>
     <string name="exit_full_screen">退出</string>
     <string name="status_model">型号</string>
-    <string name="status_address">Bluetooth 地址</string>
+    <string name="status_address">蓝牙地址</string>
     <string name="details">详细信息</string>
     <string name="album">已保存到手机</string>
     <string name="album_empty">尚未保存任何内容。从相机保存的照片和视频会显示在这里和手机图库中。</string>
@@ -66,17 +66,17 @@
     <string name="no_log">暂无日志</string>
     <string name="help">帮助</string>
     <string name="help_on_title">打开相机</string>
-    <string name="help_on">按照相机说明书，将开关拨到 ON 或 SETUP。相机关机或停留在自身菜单中时，不会响应 Bluetooth。</string>
+    <string name="help_on">按照相机说明书，将开关拨到 ON 或 SETUP。相机关机或停留在自身菜单中时，不会通过蓝牙响应。</string>
     <string name="help_close_title">保持靠近</string>
-    <string name="help_close">让手机与相机保持在约 10 m 以内，中间不要有遮挡。Bluetooth 先唤醒相机，然后手机连接相机自己的 Wi-Fi。</string>
+    <string name="help_close">让手机与相机保持在约 10 米以内，中间不要有遮挡。蓝牙先唤醒相机，然后手机连接相机自己的 WLAN。</string>
     <string name="help_battery_title">检查电池</string>
-    <string name="help_battery">电量低于约百分之十五时，相机可能不会启动 Wi-Fi，以便把剩余电量留给自身工作。</string>
+    <string name="help_battery">电量低于约百分之十五时，相机可能不会启动 WLAN，以便把剩余电量留给自身工作。</string>
     <string name="help_phone_title">检查手机</string>
-    <string name="help_phone">必须开启 Bluetooth 和 Wi-Fi。关闭位置信息或开启 VPN 可能导致手机无法连接相机的 Wi-Fi，HuntCam 会对这两种情况发出提醒。</string>
-    <string name="help_wifi_title">无法连接 Wi-Fi 时</string>
-    <string name="help_wifi">失败页面会显示相机的网络名称和密码：请在手机的 Wi-Fi 设置中连接该网络，然后点按“重试”。</string>
+    <string name="help_phone">必须开启蓝牙和 WLAN。关闭位置信息或开启 VPN 可能导致手机无法连接相机的 WLAN，HuntCam 会对这两种情况发出提醒。</string>
+    <string name="help_wifi_title">无法连接 WLAN 时</string>
+    <string name="help_wifi">失败页面会显示相机的网络名称和密码：请在手机的 WLAN 设置中连接该网络，然后点按“重试”。</string>
     <string name="help_log_title">仍无法解决</string>
-    <string name="help_log">HuntCam 会记录与相机的交互，其中的 Wi-Fi 密码和访问码会以星号隐藏。请通过主屏幕的菜单将日志分享给帮助您的人。</string>
+    <string name="help_log">HuntCam 会记录与相机的交互，其中的 WLAN 密码和访问码会以星号隐藏。请通过主屏幕的菜单将日志分享给帮助您的人。</string>
     <string name="about">关于</string>
     <string name="about_text">一个应用即可管理原本各需厂商专用应用的野外相机：支持 Wildlife Cam 和 TrailCam Go 相机。https://github.com/renaudallard/huntcam</string>
     <string name="about_license">BSD 2-Clause 许可证。实时画面使用 libVLC，采用 LGPL 2.1 许可。</string>
@@ -187,7 +187,7 @@
     <string name="set_high">高</string>
     <string name="set_medium">中</string>
     <string name="set_low">低</string>
-    <string name="set_ir_led">IR LED</string>
+    <string name="set_ir_led">红外 LED</string>
     <string name="set_fill_light">补光灯</string>
     <string name="set_auto">自动</string>
     <string name="set_economy">节能</string>
@@ -204,7 +204,7 @@
     <string name="set_date_stamp">日期水印</string>
     <string name="set_camera_name">相机名称</string>
     <string name="set_camera_name_hint">最多 12 个字母和数字</string>
-    <string name="set_wifi_off">Wi-Fi 自动关闭</string>
+    <string name="set_wifi_off">WLAN 自动关闭</string>
     <plurals name="set_minutes">
         <item quantity="other">%d 分钟</item>
     </plurals>
@@ -258,7 +258,7 @@
     <string name="set_white_light">白光灯</string>
     <string name="set_smart_light">智能</string>
     <string name="set_info_bar">信息栏</string>
-    <string name="set_wifi_led">Wi-Fi LED</string>
+    <string name="set_wifi_led">WLAN LED</string>
     <string name="set_screen">连接时开启屏幕</string>
     <plurals name="set_seconds">
         <item quantity="other">%d 秒</item>
@@ -276,7 +276,7 @@
 
     <!-- Errors -->
     <string name="err_camera">相机无响应</string>
-    <string name="err_bluetooth_off">Bluetooth 已关闭</string>
+    <string name="err_bluetooth_off">蓝牙已关闭</string>
     <string name="err_mode">相机拒绝切换模式</string>
     <string name="err_photo">相机未能拍照</string>
     <string name="err_record">相机拒绝录像</string>
@@ -289,18 +289,18 @@
     <string name="err_download">无法保存 %1$s：%2$s</string>
     <string name="err_open">无法打开 %1$s：%2$s</string>
     <string name="err_setting">相机拒绝了此更改</string>
-    <string name="err_wifi_off">Wi-Fi 已关闭：请开启 Wi-Fi 以连接相机</string>
+    <string name="err_wifi_off">WLAN 已关闭：请开启 WLAN 以连接相机</string>
     <string name="warn_location_off">位置信息已关闭，可能找不到相机</string>
     <string name="warn_vpn">VPN 已开启，可能导致无法连接相机</string>
     <string name="stop_recording_first">请先停止录像</string>
     <string name="try_again">重试</string>
     <string name="leave_title">要断开与 %1$s 的连接吗？</string>
     <string name="leave_body">实时画面和传输将停止，相机将恢复监测状态。</string>
-    <string name="join_by_hand">或者在 Android 设置中连接相机的 Wi-Fi，然后重试：</string>
+    <string name="join_by_hand">或者在 Android 设置中连接相机的 WLAN，然后重试：</string>
     <string name="wifi_network">网络</string>
     <string name="wifi_password">密码</string>
     <string name="copy">复制</string>
-    <string name="wifi_settings">Wi-Fi 设置</string>
+    <string name="wifi_settings">WLAN 设置</string>
     <string name="file_saved">已保存到手机</string>
     <string name="filter_all">全部</string>
     <string name="filter_photos">照片</string>
