@@ -327,6 +327,8 @@ private fun Fact(label: String, value: String?) {
 fun FullScreenLive(vm: AppViewModel, cam: Camera, onExit: () -> Unit) {
     val busy by vm.busy.collectAsStateWithLifecycle()
     val recording by vm.recording.collectAsStateWithLifecycle()
+    // Night view records too, but only its own button ends it.
+    val night by vm.night.collectAsStateWithLifecycle()
     val activity = LocalContext.current.activity()
     val view = LocalView.current
     DisposableEffect(activity) {
@@ -348,9 +350,9 @@ fun FullScreenLive(vm: AppViewModel, cam: Camera, onExit: () -> Unit) {
         ) {
             Action(
                 R.drawable.ic_record,
-                stringResource(if (recording) R.string.stop else R.string.record),
-                enabled = !busy,
-                active = recording,
+                stringResource(if (recording && !night) R.string.stop else R.string.record),
+                enabled = !busy && !night,
+                active = recording && !night,
                 onClick = vm::toggleRecord,
             )
             Action(R.drawable.ic_snap, stringResource(R.string.snap), enabled = !busy && !recording, onClick = vm::snap)
