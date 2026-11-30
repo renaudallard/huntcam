@@ -1009,7 +1009,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Send one change, then read the settings and the status again, the card may have changed. */
     fun changeSetting(key: String, value: String) = queue { cam ->
-        AppLog.i(TAG, "setting $key = $value")
+        val secret = _settings.value?.any { it.key == key && it is Setting.Secret } == true
+        AppLog.i(TAG, "setting $key = ${if (secret) AppLog.secret(value) else value}")
         if (!cam.changeSetting(key, value)) fail(R.string.err_setting)
         _settings.value = cam.settings()
         readResolutions(cam)

@@ -147,6 +147,19 @@ internal object ArLink {
         }
     }
 
+    /* A command as the log may show it: passwords and unlock codes starred out. */
+    private fun loggable(json: JSONObject): String {
+        val shown = JSONObject(json.toString())
+        for (k in json.keys()) {
+            if (k in SECRET_FIELDS || k.startsWith("secureCode") || k.startsWith("charsecureCode")) {
+                shown.put(k, AppLog.secret(json.opt(k)?.toString()))
+            }
+        }
+        return shown.toString()
+    }
+
+    private val SECRET_FIELDS = setOf("password", "oldPsw", "newPsw")
+
     /** Log in to the camera [uid] on the local network, returning a session handle. */
     suspend fun login(uid: String, pwd: String, timeoutS: Int): Int {
         val did = Did.parse(uid)
@@ -243,7 +256,7 @@ internal object ArLink {
         val reply = CompletableDeferred<JSONObject>()
         replies[s] = reply
         try {
-            val text = json.toString()
+            val text = loggable(json)
             // The camera checks the token its login reply gave.
             if (!json.has("token")) json.put("token", l.token)
             val cmd = json.optInt("cmdId")
