@@ -238,7 +238,7 @@ internal object ArLink {
     // Nothing more will come: fail what still waits instead of timing out.
     private fun failWaiting() {
         val gone = IOException("camera disconnected")
-        logins.values.forEach { it.complete(-1) }
+        logins.values.forEach { it.completeExceptionally(gone) }
         replies.values.forEach { it.completeExceptionally(gone) }
         downloads.values.forEach { it.close(gone) }
         thumbs.values.forEach { it.completeExceptionally(gone) }
