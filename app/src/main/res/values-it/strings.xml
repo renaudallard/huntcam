@@ -9,7 +9,7 @@
     <string name="more">Altre opzioni</string>
     <string name="forget">Dimentica</string>
     <string name="forget_title">Dimenticare %1$s?</string>
-    <string name="forget_body">Esce dall\'elenco finché non la aggiungi di nuovo.</string>
+    <string name="forget_body">Viene rimossa dall\'elenco finché non la aggiungi di nuovo.</string>
     <string name="last_connected">Ultima connessione: %1$s</string>
     <string name="nearby">Nelle vicinanze, %1$d dBm</string>
     <string name="not_nearby">Fuori portata</string>
@@ -103,7 +103,7 @@
     <string name="name_back">Giardino dietro</string>
     <string name="search_cameras">Cerca fotocamere</string>
     <string name="sort">Ordina</string>
-    <string name="sort_recent">Ultima connessione prima</string>
+    <string name="sort_recent">Per ultima connessione</string>
     <string name="sort_name">Per nome</string>
     <string name="details_as_of">All\'ultima connessione, %1$s</string>
     <string name="status_firmware">Firmware</string>
