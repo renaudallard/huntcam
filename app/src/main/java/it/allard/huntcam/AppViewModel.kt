@@ -548,6 +548,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 AppLog.w(TAG, "status", e)
                 return@launch
             }
+            // From a camera left meanwhile: not this one's status.
+            if (_camera.value !== cam) return@launch
             val s = read.copy(temperatureC = read.temperatureC ?: printedTemperature)
             AppLog.i(TAG, "status $s")
             _status.value = s
