@@ -74,7 +74,7 @@
     <string name="help_phone_title">Zkontrolujte telefon</string>
     <string name="help_phone">Bluetooth a Wi-Fi musí být zapnuté. Vypnutá poloha nebo VPN mohou telefonu bránit v připojení k Wi-Fi kamery: HuntCam na obojí upozorní.</string>
     <string name="help_wifi_title">Když se připojení k Wi-Fi nezdaří</string>
-    <string name="help_wifi">Obrazovka s chybou uvádí název sítě a heslo kamery: připojte se k ní v nastavení Wi-Fi telefonu a pak klepněte na Zkusit znovu.</string>
+    <string name="help_wifi">Obrazovka s chybou uvádí název sítě a heslo kamery: připojte se k ní v nastavení Wi-Fi telefonu a pak klepněte na Zkusit znovu. Od Androidu 13 si tam HuntCam řekne o oprávnění k poloze, bez kterého nepozná, že je telefon připojen k síti kamery.</string>
     <string name="help_log_title">Stále to nejde</string>
     <string name="help_log">HuntCam zaznamenává, co s kamerami dělá, hesla Wi-Fi a kódy nahrazuje hvězdičkami. Protokol sdílejte z nabídky na hlavní obrazovce s tím, kdo vám pomáhá.</string>
     <string name="about">O aplikaci</string>
@@ -337,6 +337,8 @@
     <string name="wifi_password">Heslo</string>
     <string name="copy">Kopírovat</string>
     <string name="wifi_settings">Nastavení Wi-Fi</string>
+    <string name="join_location">Aby HuntCam poznal síť připojenou ručně, potřebuje oprávnění k poloze a zapnutou polohu.</string>
+    <string name="allow_location">Povolit polohu</string>
     <string name="file_saved">Uloženo do telefonu</string>
     <string name="filter_all">Vše</string>
     <string name="filter_photos">Fotky</string>

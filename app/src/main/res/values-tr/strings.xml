@@ -74,7 +74,7 @@
     <string name="help_phone_title">Telefonu kontrol edin</string>
     <string name="help_phone">Bluetooth ve Wi-Fi açık olmalıdır. Konumun kapalı olması veya bir VPN, telefonun kameranın Wi-Fi ağına katılmasını engelleyebilir: HuntCam ikisi için de uyarır.</string>
     <string name="help_wifi_title">Wi-Fi ağına katılınamazsa</string>
-    <string name="help_wifi">Hata ekranında kameranın ağ adı ve şifresi gösterilir: telefonun Wi-Fi ayarlarından bu ağa katılın, ardından Tekrar dene\'ye dokunun.</string>
+    <string name="help_wifi">Hata ekranında kameranın ağ adı ve şifresi gösterilir: telefonun Wi-Fi ayarlarından bu ağa katılın, ardından Tekrar dene\'ye dokunun. Android 13 ve sonrasında HuntCam orada konum izni ister; bu izin olmadan telefonun kameranın ağında olduğunu göremez.</string>
     <string name="help_log_title">Sorun devam ediyorsa</string>
     <string name="help_log">HuntCam kameralarla yaptığı işlemleri günlüğe kaydeder, Wi-Fi şifreleri ve kodlar yıldızla gizlenir. Günlüğü ana ekranın menüsünden size yardım eden kişiyle paylaşın.</string>
     <string name="about">Hakkında</string>
@@ -313,6 +313,8 @@
     <string name="wifi_password">Şifre</string>
     <string name="copy">Kopyala</string>
     <string name="wifi_settings">Wi-Fi ayarları</string>
+    <string name="join_location">Elle katılınan bir ağı tanımak için HuntCam\'in konum iznine ve konumun açık olmasına ihtiyacı vardır.</string>
+    <string name="allow_location">Konuma izin ver</string>
     <string name="file_saved">Telefona kaydedildi</string>
     <string name="filter_all">Tümü</string>
     <string name="filter_photos">Fotoğraflar</string>

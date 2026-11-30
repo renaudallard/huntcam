@@ -74,7 +74,7 @@
     <string name="help_phone_title">Controleer de telefoon</string>
     <string name="help_phone">Bluetooth en wifi moeten aan staan. Als locatie uit staat of een VPN actief is, kan de telefoon mogelijk geen verbinding maken met de wifi van de camera: HuntCam waarschuwt voor beide.</string>
     <string name="help_wifi_title">Als verbinden met wifi mislukt</string>
-    <string name="help_wifi">Het foutscherm toont de netwerknaam en het wachtwoord van de camera: maak verbinding via de wifi-instellingen van de telefoon en tik dan op Opnieuw proberen.</string>
+    <string name="help_wifi">Het foutscherm toont de netwerknaam en het wachtwoord van de camera: maak verbinding via de wifi-instellingen van de telefoon en tik dan op Opnieuw proberen. Vanaf Android 13 vraagt HuntCam daar om de locatietoestemming, zonder welke het niet kan zien dat de telefoon op het netwerk van de camera zit.</string>
     <string name="help_log_title">Lukt het nog steeds niet</string>
     <string name="help_log">HuntCam houdt een logboek bij van wat het met camera\'s doet, met wifi-wachtwoorden en codes vervangen door sterretjes. Deel het logboek via het menu van het startscherm met degene die je helpt.</string>
     <string name="about">Over</string>
@@ -313,6 +313,8 @@
     <string name="wifi_password">Wachtwoord</string>
     <string name="copy">Kopiëren</string>
     <string name="wifi_settings">Wifi-instellingen</string>
+    <string name="join_location">Om een handmatig verbonden netwerk te herkennen, heeft HuntCam de locatietoestemming nodig, met locatie aan.</string>
+    <string name="allow_location">Locatie toestaan</string>
     <string name="file_saved">Opgeslagen op de telefoon</string>
     <string name="filter_all">Alle</string>
     <string name="filter_photos">Foto\'s</string>

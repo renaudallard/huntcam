@@ -74,7 +74,7 @@
     <string name="help_phone_title">Sprawdź telefon</string>
     <string name="help_phone">Bluetooth i Wi-Fi muszą być włączone. Wyłączona lokalizacja lub VPN mogą uniemożliwić telefonowi połączenie z Wi-Fi kamery: HuntCam ostrzega o obu.</string>
     <string name="help_wifi_title">Gdy nie udaje się połączyć z Wi-Fi</string>
-    <string name="help_wifi">Ekran błędu pokazuje nazwę sieci i hasło kamery: połącz się z nią w ustawieniach Wi-Fi telefonu, a potem kliknij Spróbuj ponownie.</string>
+    <string name="help_wifi">Ekran błędu pokazuje nazwę sieci i hasło kamery: połącz się z nią w ustawieniach Wi-Fi telefonu, a potem kliknij Spróbuj ponownie. Od Androida 13 HuntCam prosi tam o uprawnienie do lokalizacji, bez którego nie widzi, że telefon jest w sieci kamery.</string>
     <string name="help_log_title">Nadal nie działa</string>
     <string name="help_log">HuntCam zapisuje w dzienniku, co robi z kamerami, a hasła Wi-Fi i kody zastępuje gwiazdkami. Udostępnij dziennik z menu ekranu głównego osobie, która ci pomaga.</string>
     <string name="about">O aplikacji</string>
@@ -337,6 +337,8 @@
     <string name="wifi_password">Hasło</string>
     <string name="copy">Kopiuj</string>
     <string name="wifi_settings">Ustawienia Wi-Fi</string>
+    <string name="join_location">Aby rozpoznać sieć połączoną ręcznie, HuntCam potrzebuje uprawnienia do lokalizacji i włączonej lokalizacji.</string>
+    <string name="allow_location">Zezwól na lokalizację</string>
     <string name="file_saved">Zapisano na telefonie</string>
     <string name="filter_all">Wszystkie</string>
     <string name="filter_photos">Zdjęcia</string>

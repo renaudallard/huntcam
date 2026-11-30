@@ -56,7 +56,8 @@ Early. The protocol code follows what the vendor apps do (see `docs/`).
    its card then has Disconnect. Card shortcuts open a camera straight on
    Live view, Gallery or Settings. A link that drops is joined again by itself; when the
    phone cannot join a camera's Wi-Fi, the failure screen gives its name
-   and password to join it by hand.
+   and password to join it by hand (from Android 13 HuntCam then needs
+   the location permission to see that the phone is on that network).
 
 HuntCam speaks English, Czech, Dutch, French, German, Italian,
 Japanese, Polish, Portuguese, Russian, Simplified Chinese, Slovak,
@@ -102,6 +103,7 @@ The debug build writes under `it.allard.huntcam.debug` instead. Past
 |---|---|
 | Bluetooth scan and connect | find and wake cameras |
 | Nearby Wi-Fi devices (Android 13+), location (Android 12) | join the camera access point |
+| Location (Android 13+, only asked on the failure screen) | recognize a camera network joined by hand in Android's settings |
 | Network and Wi-Fi state | request and bind the camera network |
 | Internet | talk to the camera over HTTP |
 

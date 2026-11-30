@@ -80,7 +80,7 @@
     <string name="help_phone_title">Check the phone</string>
     <string name="help_phone">Bluetooth and Wi-Fi must be on. Location off or a VPN can stop the phone from joining the camera\'s Wi-Fi: HuntCam warns about both.</string>
     <string name="help_wifi_title">When the Wi-Fi join fails</string>
-    <string name="help_wifi">The failure screen gives the camera\'s network name and password: join it from the phone\'s Wi-Fi settings, then tap Try again.</string>
+    <string name="help_wifi">The failure screen gives the camera\'s network name and password: join it from the phone\'s Wi-Fi settings, then tap Try again. From Android 13 HuntCam asks for the location permission there, without which it cannot see that the phone is on the camera\'s network.</string>
     <string name="help_log_title">Still stuck</string>
     <string name="help_log">HuntCam logs what it does with cameras, with Wi-Fi passwords and codes starred out. Share the log from the home screen\'s menu with whoever helps you.</string>
     <string name="about">About</string>
@@ -320,6 +320,8 @@
     <string name="wifi_password">Password</string>
     <string name="copy">Copy</string>
     <string name="wifi_settings">Wi-Fi settings</string>
+    <string name="join_location">To recognize a network joined by hand, HuntCam needs the location permission, with location turned on.</string>
+    <string name="allow_location">Allow location</string>
     <string name="file_saved">Saved to the phone</string>
     <string name="filter_all">All</string>
     <string name="filter_photos">Photos</string>

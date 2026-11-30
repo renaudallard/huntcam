@@ -74,7 +74,7 @@
     <string name="help_phone_title">检查手机</string>
     <string name="help_phone">必须开启蓝牙和 WLAN。关闭位置信息或开启 VPN 可能导致手机无法连接相机的 WLAN，HuntCam 会对这两种情况发出提醒。</string>
     <string name="help_wifi_title">无法连接 WLAN 时</string>
-    <string name="help_wifi">失败页面会显示相机的网络名称和密码：请在手机的 WLAN 设置中连接该网络，然后点按“重试”。</string>
+    <string name="help_wifi">失败页面会显示相机的网络名称和密码：请在手机的 WLAN 设置中连接该网络，然后点按“重试”。 从 Android 13 开始，HuntCam 会在该页面请求位置信息权限，没有此权限就无法确认手机已连接到相机的网络。</string>
     <string name="help_log_title">仍无法解决</string>
     <string name="help_log">HuntCam 会记录与相机的交互，其中的 WLAN 密码和访问码会以星号隐藏。请通过主屏幕的菜单将日志分享给帮助您的人。</string>
     <string name="about">关于</string>
@@ -301,6 +301,8 @@
     <string name="wifi_password">密码</string>
     <string name="copy">复制</string>
     <string name="wifi_settings">WLAN 设置</string>
+    <string name="join_location">要识别手动连接的网络，HuntCam 需要位置信息权限，并且需要开启位置信息。</string>
+    <string name="allow_location">允许位置信息</string>
     <string name="file_saved">已保存到手机</string>
     <string name="filter_all">全部</string>
     <string name="filter_photos">照片</string>

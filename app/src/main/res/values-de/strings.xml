@@ -74,7 +74,7 @@
     <string name="help_phone_title">Smartphone prüfen</string>
     <string name="help_phone">Bluetooth und WLAN müssen an sein. Ein deaktivierter Standort oder ein VPN kann verhindern, dass sich das Smartphone mit dem WLAN der Kamera verbindet: HuntCam warnt vor beidem.</string>
     <string name="help_wifi_title">Wenn die WLAN-Verbindung fehlschlägt</string>
-    <string name="help_wifi">Der Fehlerbildschirm zeigt den Netzwerknamen und das Passwort der Kamera: Verbinde dich in den WLAN-Einstellungen des Smartphones damit und tippe dann auf Erneut versuchen.</string>
+    <string name="help_wifi">Der Fehlerbildschirm zeigt den Netzwerknamen und das Passwort der Kamera: Verbinde dich in den WLAN-Einstellungen des Smartphones damit und tippe dann auf Erneut versuchen. Ab Android 13 fragt HuntCam dort nach der Standortberechtigung, ohne die es nicht erkennt, dass das Smartphone im WLAN der Kamera ist.</string>
     <string name="help_log_title">Immer noch Probleme</string>
     <string name="help_log">HuntCam protokolliert, was es mit den Kameras macht, wobei WLAN-Passwörter und Codes durch Sternchen ersetzt werden. Teile das Protokoll über das Menü des Startbildschirms mit der Person, die dir hilft.</string>
     <string name="about">Über</string>
@@ -313,6 +313,8 @@
     <string name="wifi_password">Passwort</string>
     <string name="copy">Kopieren</string>
     <string name="wifi_settings">WLAN-Einstellungen</string>
+    <string name="join_location">Um ein von Hand verbundenes WLAN zu erkennen, braucht HuntCam die Standortberechtigung bei aktiviertem Standort.</string>
+    <string name="allow_location">Standort erlauben</string>
     <string name="file_saved">Auf dem Smartphone gespeichert</string>
     <string name="filter_all">Alle</string>
     <string name="filter_photos">Fotos</string>

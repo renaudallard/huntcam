@@ -74,7 +74,7 @@
     <string name="help_phone_title">Verifique o telefone</string>
     <string name="help_phone">O Bluetooth e o Wi-Fi devem estar ativados. A localização desativada ou uma VPN podem impedir o telefone de entrar no Wi-Fi da câmera: o HuntCam avisa sobre ambos.</string>
     <string name="help_wifi_title">Quando a conexão ao Wi-Fi falha</string>
-    <string name="help_wifi">A tela de erro mostra o nome da rede e a senha da câmera: conecte-se a ela nas configurações de Wi-Fi do telefone e toque em Tentar novamente.</string>
+    <string name="help_wifi">A tela de erro mostra o nome da rede e a senha da câmera: conecte-se a ela nas configurações de Wi-Fi do telefone e toque em Tentar novamente. A partir do Android 13, o HuntCam pede ali a permissão de localização, sem a qual não consegue ver que o telefone está na rede da câmera.</string>
     <string name="help_log_title">Ainda com problemas</string>
     <string name="help_log">O HuntCam guarda um registro do que faz com as câmeras, com as senhas de Wi-Fi e os códigos ocultados por asteriscos. Compartilhe o registro pelo menu da tela inicial com quem puder ajudar.</string>
     <string name="about">Sobre</string>
@@ -325,6 +325,8 @@
     <string name="wifi_password">Senha</string>
     <string name="copy">Copiar</string>
     <string name="wifi_settings">Configurações de Wi-Fi</string>
+    <string name="join_location">Para reconhecer uma rede conectada manualmente, o HuntCam precisa da permissão de localização, com a localização ativada.</string>
+    <string name="allow_location">Permitir localização</string>
     <string name="file_saved">Salvo no telefone</string>
     <string name="filter_all">Todos</string>
     <string name="filter_photos">Fotos</string>

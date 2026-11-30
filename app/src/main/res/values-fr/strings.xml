@@ -74,7 +74,7 @@
     <string name="help_phone_title">Vérifiez le téléphone</string>
     <string name="help_phone">Le Bluetooth et le Wi-Fi doivent être activés. Si la localisation est désactivée ou qu\'un VPN est actif, le téléphone peut ne pas réussir à se connecter au Wi-Fi de la caméra : HuntCam signale les deux cas.</string>
     <string name="help_wifi_title">Si la connexion Wi-Fi échoue</string>
-    <string name="help_wifi">L\'écran d\'échec indique le nom du réseau et le mot de passe de la caméra : connectez-vous depuis les paramètres Wi-Fi du téléphone, puis appuyez sur Réessayer.</string>
+    <string name="help_wifi">L\'écran d\'échec indique le nom du réseau et le mot de passe de la caméra : connectez-vous depuis les paramètres Wi-Fi du téléphone, puis appuyez sur Réessayer. À partir d\'Android 13, HuntCam y demande l\'autorisation de localisation, sans laquelle il ne peut pas voir que le téléphone est sur le réseau de la caméra.</string>
     <string name="help_log_title">Toujours bloqué</string>
     <string name="help_log">HuntCam tient un journal de ses échanges avec les caméras, avec les mots de passe Wi-Fi et les codes masqués. Partagez le journal depuis le menu de l\'écran d\'accueil avec la personne qui vous aide.</string>
     <string name="about">À propos</string>
@@ -325,6 +325,8 @@
     <string name="wifi_password">Mot de passe</string>
     <string name="copy">Copier</string>
     <string name="wifi_settings">Paramètres Wi-Fi</string>
+    <string name="join_location">Pour reconnaître un réseau rejoint à la main, HuntCam a besoin de l\'autorisation de localisation, avec la localisation activée.</string>
+    <string name="allow_location">Autoriser la localisation</string>
     <string name="file_saved">Enregistré sur le téléphone</string>
     <string name="filter_all">Tout</string>
     <string name="filter_photos">Photos</string>

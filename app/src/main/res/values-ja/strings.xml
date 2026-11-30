@@ -74,7 +74,7 @@
     <string name="help_phone_title">スマートフォンを確認する</string>
     <string name="help_phone">Bluetooth と Wi-Fi をオンにしておく必要があります。位置情報がオフの場合や VPN を使用している場合は、スマートフォンがカメラの Wi-Fi に接続できないことがあります。HuntCam はどちらの場合も警告します。</string>
     <string name="help_wifi_title">Wi-Fi に接続できない場合</string>
-    <string name="help_wifi">エラー画面にカメラのネットワーク名とパスワードが表示されます。スマートフォンの Wi-Fi 設定からそのネットワークに接続し、「再試行」をタップしてください。</string>
+    <string name="help_wifi">エラー画面にカメラのネットワーク名とパスワードが表示されます。スマートフォンの Wi-Fi 設定からそのネットワークに接続し、「再試行」をタップしてください。 Android 13 以降では、HuntCam はそこで位置情報の権限を求めます。この権限がないと、スマートフォンがカメラのネットワークに接続していることを確認できません。</string>
     <string name="help_log_title">それでも解決しない場合</string>
     <string name="help_log">HuntCam はカメラとのやり取りをログに記録します。Wi-Fi のパスワードとコードは伏せ字になります。ホーム画面のメニューからログを共有し、サポートしてくれる人に送ってください。</string>
     <string name="about">アプリについて</string>
@@ -301,6 +301,8 @@
     <string name="wifi_password">パスワード</string>
     <string name="copy">コピー</string>
     <string name="wifi_settings">Wi-Fi 設定</string>
+    <string name="join_location">手動で接続したネットワークを認識するには、位置情報の権限と位置情報のオンが必要です。</string>
+    <string name="allow_location">位置情報を許可</string>
     <string name="file_saved">スマートフォンに保存しました</string>
     <string name="filter_all">すべて</string>
     <string name="filter_photos">写真</string>

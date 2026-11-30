@@ -74,7 +74,7 @@
     <string name="help_phone_title">Проверьте телефон</string>
     <string name="help_phone">Bluetooth и Wi-Fi должны быть включены. Выключенная геолокация или VPN могут мешать телефону подключиться к Wi-Fi камеры: HuntCam предупреждает об этом.</string>
     <string name="help_wifi_title">Если не удаётся подключиться к Wi-Fi</string>
-    <string name="help_wifi">На экране ошибки указаны имя сети и пароль камеры: подключитесь к ней в настройках Wi-Fi телефона, затем нажмите «Повторить».</string>
+    <string name="help_wifi">На экране ошибки указаны имя сети и пароль камеры: подключитесь к ней в настройках Wi-Fi телефона, затем нажмите «Повторить». Начиная с Android 13 HuntCam запрашивает там доступ к геолокации, без которого он не видит, что телефон подключён к сети камеры.</string>
     <string name="help_log_title">Всё ещё не работает</string>
     <string name="help_log">HuntCam ведёт журнал действий с камерами, пароли Wi-Fi и коды в нём скрыты звёздочками. Поделитесь журналом из меню главного экрана с тем, кто вам помогает.</string>
     <string name="about">О приложении</string>
@@ -337,6 +337,8 @@
     <string name="wifi_password">Пароль</string>
     <string name="copy">Копировать</string>
     <string name="wifi_settings">Настройки Wi-Fi</string>
+    <string name="join_location">Чтобы распознать сеть, подключённую вручную, HuntCam нужен доступ к геолокации и включённая геолокация.</string>
+    <string name="allow_location">Разрешить геолокацию</string>
     <string name="file_saved">Сохранено на телефоне</string>
     <string name="filter_all">Все</string>
     <string name="filter_photos">Фото</string>

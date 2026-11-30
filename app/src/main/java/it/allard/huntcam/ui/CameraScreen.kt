@@ -27,9 +27,16 @@
 
 package it.allard.huntcam.ui
 
+import android.Manifest
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -87,6 +94,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.allard.huntcam.AppViewModel
 import it.allard.huntcam.R
@@ -268,7 +276,47 @@ private fun JoinByHand(w: WifiDetails) {
     TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }) {
         Text(stringResource(R.string.wifi_settings))
     }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) LocationForJoin()
 }
+
+/*
+ * Since Android 13 the name of the network the phone is on is hidden from
+ * apps without the location permission, so HuntCam cannot tell it joined
+ * the camera by hand. Only asked here, where it is of use.
+ */
+@Composable
+private fun LocationForJoin() {
+    val context = LocalContext.current
+    var granted by remember { mutableStateOf(hasLocation(context)) }
+    // A refused request returns at once: the app's settings are the only way left.
+    var asked by rememberSaveable { mutableStateOf(false) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        granted = hasLocation(context)
+        asked = true
+    }
+    LifecycleResumeEffect(Unit) {
+        granted = hasLocation(context)
+        onPauseOrDispose {}
+    }
+    if (granted) return
+    Text(stringResource(R.string.join_location), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
+    TextButton(
+        onClick = {
+            if (!asked) {
+                ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            } else {
+                context.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+                )
+            }
+        },
+    ) {
+        Text(stringResource(R.string.allow_location))
+    }
+}
+
+private fun hasLocation(context: Context) =
+    context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
 @Composable
 private fun ConnectView(vm: AppViewModel, title: String, state: CameraState) {
