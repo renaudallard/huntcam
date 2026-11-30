@@ -116,7 +116,7 @@ fun Viewer(vm: AppViewModel, preview: AppViewModel.Preview, snackbar: SnackbarHo
             Column {
                 Text(file.name, color = Color.White, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    listOfNotNull(time?.format(TIME), file.size).joinToString("  "),
+                    listOfNotNull(time?.format(TIME), file.size.ifEmpty { null }).joinToString("  "),
                     color = Hint,
                     style = MaterialTheme.typography.bodySmall,
                 )
