@@ -28,6 +28,7 @@
 package it.allard.huntcam
 
 import android.content.Context
+import android.util.AtomicFile
 import it.allard.huntcam.camera.Brand
 import it.allard.huntcam.camera.shownName
 import it.allard.huntcam.camera.CameraStatus
@@ -36,6 +37,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 
 /** A camera HuntCam connected to once, shown on the home screen. */
@@ -57,24 +59,31 @@ data class SavedCamera(
 
 /** The remembered cameras: a JSON file, plus a card picture per camera. */
 class SavedCameras(context: Context) {
-    private val file = File(context.filesDir, "cameras.json")
+    // Synced before it replaces the last copy: a power cut never leaves half a file.
+    private val file = AtomicFile(File(context.filesDir, "cameras.json"))
     private val pictures = File(context.filesDir, "cards")
 
     fun load(): List<SavedCamera> = try {
-        if (!file.isFile) emptyList() else fromJson(file.readText())
+        fromJson(file.readFully().decodeToString())
+    } catch (_: FileNotFoundException) {
+        emptyList()
     } catch (e: IOException) {
-        AppLog.w(TAG, "cannot read $file", e)
+        AppLog.w(TAG, "cannot read ${file.baseFile}", e)
         emptyList()
     } catch (e: JSONException) {
-        AppLog.w(TAG, "damaged $file", e)
+        AppLog.w(TAG, "damaged ${file.baseFile}", e)
         emptyList()
     }
 
     fun save(cameras: List<SavedCamera>) {
-        // Write aside then rename, so a crash never leaves half a file.
-        val tmp = File(file.path + ".tmp")
-        tmp.writeText(toJson(cameras))
-        if (!tmp.renameTo(file)) throw IOException("cannot replace $file")
+        val out = file.startWrite()
+        try {
+            out.write(toJson(cameras).encodeToByteArray())
+            file.finishWrite(out)
+        } catch (e: IOException) {
+            file.failWrite(out)
+            throw e
+        }
     }
 
     fun picture(address: String) = File(pictures, address.replace(":", "") + ".jpg")
