@@ -590,7 +590,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             } ?: return@launch fail(R.string.err_import)
             val known = _saved.value.map { it.address }.toSet()
-            val added = read.filter { it.address !in known }.distinctBy { it.address }
+            // Only Bluetooth addresses: they also name files on the phone.
+            val added = read.filter { it.address.matches(BT_ADDRESS) && it.address !in known }.distinctBy { it.address }
             AppLog.i(TAG, "import: ${read.size} cameras, ${added.size} new")
             storeSaved((_saved.value + added).sortedByDescending { it.lastConnected })
             _message.value = app.resources.getQuantityString(R.plurals.imported, added.size, added.size)
@@ -1360,6 +1361,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val NEARBY_RETRY_MS = 10_000L
         const val TAG = "ui"
         const val THUMB_PX = 320
+
+        val BT_ADDRESS = Regex("([0-9A-F]{2}:){5}[0-9A-F]{2}")
 
         // A list of cameras is a few KB.
         const val IMPORT_MAX = 1024 * 1024
