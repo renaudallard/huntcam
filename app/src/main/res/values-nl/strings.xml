@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Home -->
-    <string name="permissions_needed">HuntCam heeft Bluetooth nodig om camera\'s te vinden en te wekken, en toegang tot Wi-Fi in de buurt om er verbinding mee te maken.</string>
+    <string name="permissions_needed">HuntCam heeft Bluetooth nodig om camera\'s te vinden en te wekken, en toegang tot wifi in de buurt om er verbinding mee te maken.</string>
     <string name="grant">Toegang geven</string>
     <string name="add_device">Apparaat toevoegen</string>
     <string name="no_devices">Geen apparaten beschikbaar</string>
@@ -29,8 +29,8 @@
 
     <!-- Connect -->
     <string name="step_bluetooth">Verbinden via Bluetooth…</string>
-    <string name="step_waking">Wachten tot de Wi-Fi van de camera start…</string>
-    <string name="step_wifi">Verbinden met de Wi-Fi van de camera…</string>
+    <string name="step_waking">Wachten tot de wifi van de camera start…</string>
+    <string name="step_wifi">Verbinden met de wifi van de camera…</string>
     <string name="step_sync">Klok van de camera instellen…</string>
     <string name="step_code">Wachten op de toegangscode…</string>
     <string name="step_password">Wachten op het wachtwoord van de camera…</string>
@@ -68,15 +68,15 @@
     <string name="help_on_title">Zet de camera aan</string>
     <string name="help_on">Zet de schakelaar op ON of SETUP, zoals in de handleiding staat. Een camera die uit staat of in zijn eigen menu zit, reageert niet via Bluetooth.</string>
     <string name="help_close_title">Blijf dichtbij</string>
-    <string name="help_close">Houd de telefoon binnen ongeveer 10 m van de camera, zonder iets ertussen. Bluetooth wekt de camera, daarna maakt de telefoon verbinding met de eigen Wi-Fi van de camera.</string>
+    <string name="help_close">Houd de telefoon binnen ongeveer 10 m van de camera, zonder iets ertussen. Bluetooth wekt de camera, daarna maakt de telefoon verbinding met de eigen wifi van de camera.</string>
     <string name="help_battery_title">Controleer de batterijen</string>
-    <string name="help_battery">Onder ongeveer 15 procent kan een camera weigeren zijn Wi-Fi te starten, om wat er over is te bewaren voor zijn eigen werk.</string>
+    <string name="help_battery">Onder ongeveer 15 procent kan een camera weigeren zijn wifi te starten, om wat er over is te bewaren voor zijn eigen werk.</string>
     <string name="help_phone_title">Controleer de telefoon</string>
-    <string name="help_phone">Bluetooth en Wi-Fi moeten aan staan. Als locatie uit staat of een VPN actief is, kan de telefoon mogelijk geen verbinding maken met de Wi-Fi van de camera: HuntCam waarschuwt voor beide.</string>
-    <string name="help_wifi_title">Als verbinden met Wi-Fi mislukt</string>
-    <string name="help_wifi">Het foutscherm toont de netwerknaam en het wachtwoord van de camera: maak verbinding via de Wi-Fi-instellingen van de telefoon en tik dan op Opnieuw proberen.</string>
+    <string name="help_phone">Bluetooth en wifi moeten aan staan. Als locatie uit staat of een VPN actief is, kan de telefoon mogelijk geen verbinding maken met de wifi van de camera: HuntCam waarschuwt voor beide.</string>
+    <string name="help_wifi_title">Als verbinden met wifi mislukt</string>
+    <string name="help_wifi">Het foutscherm toont de netwerknaam en het wachtwoord van de camera: maak verbinding via de wifi-instellingen van de telefoon en tik dan op Opnieuw proberen.</string>
     <string name="help_log_title">Lukt het nog steeds niet</string>
-    <string name="help_log">HuntCam houdt een logboek bij van wat het met camera\'s doet, met Wi-Fi-wachtwoorden en codes vervangen door sterretjes. Deel het logboek via het menu van het startscherm met degene die je helpt.</string>
+    <string name="help_log">HuntCam houdt een logboek bij van wat het met camera\'s doet, met wifi-wachtwoorden en codes vervangen door sterretjes. Deel het logboek via het menu van het startscherm met degene die je helpt.</string>
     <string name="about">Over</string>
     <string name="about_text">Eén app voor wildcamera\'s die anders elk hun eigen app van de fabrikant nodig hebben: camera\'s van Wildlife Cam en TrailCam Go. https://github.com/renaudallard/huntcam</string>
     <string name="about_license">BSD 2-Clause-licentie. Livebeeld gebruikt libVLC, onder de LGPL 2.1.</string>
@@ -213,7 +213,7 @@
     <string name="set_date_stamp">Datumstempel</string>
     <string name="set_camera_name">Cameranaam</string>
     <string name="set_camera_name_hint">Maximaal 12 letters en cijfers</string>
-    <string name="set_wifi_off">Wi-Fi uit na</string>
+    <string name="set_wifi_off">Wifi uit na</string>
     <plurals name="set_minutes">
         <item quantity="one">%d minuut</item>
         <item quantity="other">%d minuten</item>
@@ -268,7 +268,7 @@
     <string name="set_white_light">Wit licht</string>
     <string name="set_smart_light">Intelligent</string>
     <string name="set_info_bar">Informatiebalk</string>
-    <string name="set_wifi_led">Wi-Fi-led</string>
+    <string name="set_wifi_led">Wifi-led</string>
     <string name="set_screen">Scherm aan tijdens verbinding</string>
     <plurals name="set_seconds">
         <item quantity="one">%d seconde</item>
@@ -301,18 +301,18 @@
     <string name="err_download">Kan %1$s niet opslaan: %2$s</string>
     <string name="err_open">Kan %1$s niet openen: %2$s</string>
     <string name="err_setting">De camera weigerde de wijziging</string>
-    <string name="err_wifi_off">Wi-Fi staat uit: zet het aan om de camera te bereiken</string>
+    <string name="err_wifi_off">Wifi staat uit: zet het aan om de camera te bereiken</string>
     <string name="warn_location_off">Locatie staat uit, de camera wordt mogelijk niet gevonden</string>
     <string name="warn_vpn">Er is een VPN actief, de camera is daardoor mogelijk onbereikbaar</string>
     <string name="stop_recording_first">Stop eerst de opname</string>
     <string name="try_again">Opnieuw proberen</string>
     <string name="leave_title">Verbinding met %1$s verbreken?</string>
-    <string name="leave_body">Livebeeld en overdrachten stoppen, en de camera gaat weer op wacht.</string>
-    <string name="join_by_hand">Of maak verbinding met de Wi-Fi van de camera via de instellingen van Android en probeer het opnieuw:</string>
+    <string name="leave_body">Livebeeld en overdrachten stoppen, en de camera gaat weer bewaken.</string>
+    <string name="join_by_hand">Of maak verbinding met de wifi van de camera via de instellingen van Android en probeer het opnieuw:</string>
     <string name="wifi_network">Netwerk</string>
     <string name="wifi_password">Wachtwoord</string>
     <string name="copy">Kopiëren</string>
-    <string name="wifi_settings">Wi-Fi-instellingen</string>
+    <string name="wifi_settings">Wifi-instellingen</string>
     <string name="file_saved">Opgeslagen op de telefoon</string>
     <string name="filter_all">Alle</string>
     <string name="filter_photos">Foto\'s</string>
