@@ -54,9 +54,6 @@ internal class VideoPlayer(context: Context) :
     private var videoWidth = 0
     private var videoHeight = 0
 
-    // Where to go on once the surface comes back, after the app was in the background.
-    private var resumeAt = 0
-
     init {
         surfaceTextureListener = this
         controls.setMediaPlayer(this)
@@ -66,8 +63,16 @@ internal class VideoPlayer(context: Context) :
     /** Play [f] from its start, or stop when null. */
     fun play(f: File?) {
         file = f
-        resumeAt = 0
+        held = false
         open()
+    }
+
+    // Paused for the app leaving the screen, also while the file is still being prepared.
+    private var held = false
+
+    fun hold() {
+        held = true
+        pause()
     }
 
     fun release() {
@@ -93,8 +98,7 @@ internal class VideoPlayer(context: Context) :
         p.setSurface(s)
         p.setOnPreparedListener {
             prepared = true
-            if (resumeAt > 0) it.seekTo(resumeAt)
-            it.start()
+            if (!held) it.start()
             controls.show()
         }
         p.setOnVideoSizeChangedListener { _, w, h ->
@@ -140,7 +144,6 @@ internal class VideoPlayer(context: Context) :
     }
 
     override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
-        if (prepared) resumeAt = player?.currentPosition ?: 0
         release()
         surface?.release()
         surface = null
@@ -152,6 +155,7 @@ internal class VideoPlayer(context: Context) :
     override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
 
     override fun start() {
+        held = false
         if (prepared) player?.start()
     }
 

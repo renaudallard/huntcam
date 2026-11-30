@@ -61,6 +61,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -81,6 +82,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.allard.huntcam.AppViewModel
 import it.allard.huntcam.R
@@ -220,6 +224,13 @@ private fun Photo(file: File) {
 private fun Video(file: File?) {
     val zoom = rememberZoom(file)
     var player by remember { mutableStateOf<VideoPlayer?>(null) }
+    // A TextureView keeps its surface in the background: the sound would go on.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val stop = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_STOP) player?.hold() }
+        lifecycle.addObserver(stop)
+        onDispose { lifecycle.removeObserver(stop) }
+    }
     AndroidView(
         factory = { ctx -> VideoPlayer(ctx).also { player = it } },
         update = { v ->
