@@ -49,6 +49,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,6 +60,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -67,12 +69,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -92,9 +97,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.allard.huntcam.AppViewModel
 import it.allard.huntcam.R
 import it.allard.huntcam.camera.CardState
+import it.allard.huntcam.camera.Listing
 import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
 import it.allard.huntcam.camera.TimeStyle
+import it.allard.huntcam.camera.mayOfferFormat
+import kotlinx.coroutines.flow.first
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -105,6 +113,7 @@ import java.time.format.FormatStyle
 @Composable
 fun GalleryTab(vm: AppViewModel) {
     val media by vm.media.collectAsStateWithLifecycle()
+    val listing by vm.listing.collectAsStateWithLifecycle()
     val saving by vm.saving.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
@@ -137,6 +146,19 @@ fun GalleryTab(vm: AppViewModel) {
 
     BackHandler(enabled = selecting) { stopSelecting() }
 
+    // The next files, once the end of those loaded is near. Not by itself after a failure.
+    val grid = rememberLazyGridState()
+    LaunchedEffect(all.size, files.size, byFolder, listing) {
+        if (!listing.more || listing.loading || listing.failed) return@LaunchedEffect
+        // Let the grid lay out the files just added first.
+        withFrameNanos {}
+        snapshotFlow {
+            val shown = grid.layoutInfo
+            (shown.visibleItemsInfo.lastOrNull()?.index ?: 0) >= shown.totalItemsCount - 1 - LOAD_AHEAD
+        }.first { it }
+        vm.loadMore()
+    }
+
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (selecting) {
@@ -158,7 +180,7 @@ fun GalleryTab(vm: AppViewModel) {
                 }
             } else {
                 Text(
-                    pluralStringResource(R.plurals.files_count, files.size, files.size),
+                    countText(files.size, listing.partial),
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f).padding(start = 12.dp),
                 )
@@ -181,6 +203,14 @@ fun GalleryTab(vm: AppViewModel) {
                 }
             }
         }
+        if (listing.partial && media != null) {
+            Text(
+                stringResource(R.string.partial_list),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
         SavingBar(saving, vm::cancelSave)
         DeletingBar(deleting, vm::cancelDelete)
         // The listing runs on each visit, over the files shown from the last one.
@@ -189,16 +219,25 @@ fun GalleryTab(vm: AppViewModel) {
         when {
             card == CardState.MISSING -> Text(stringResource(R.string.sd_missing_page), Modifier.padding(16.dp))
             card == CardState.ERROR -> Text(stringResource(R.string.sd_error_page), Modifier.padding(16.dp))
-            media != null && files.isEmpty() ->
-                Text(stringResource(if (all.isEmpty()) R.string.no_files else R.string.no_files_of_kind), Modifier.padding(16.dp))
+            media != null && files.isEmpty() -> Text(
+                stringResource(
+                    when {
+                        listing.partial -> R.string.no_files_loaded
+                        all.isEmpty() -> R.string.no_files
+                        else -> R.string.no_files_of_kind
+                    },
+                ),
+                Modifier.padding(16.dp),
+            )
         }
         LazyVerticalGrid(
             columns = GridCells.Fixed(COLUMNS),
+            state = grid,
             contentPadding = PaddingValues(start = 4.dp, end = 4.dp, bottom = 12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
             groups.forEach { (title, list) ->
-                item(key = "group $title", span = { GridItemSpan(maxLineSpan) }) { GroupHeader(title, list.size) }
+                item(key = "group $title", span = { GridItemSpan(maxLineSpan) }) { GroupHeader(title, list.size, listing.partial) }
                 items(list, key = { it.id }) { f ->
                     Cell(
                         vm = vm,
@@ -220,12 +259,15 @@ fun GalleryTab(vm: AppViewModel) {
                     )
                 }
             }
+            if (listing.more) {
+                item(key = "more", span = { GridItemSpan(maxLineSpan) }) { MoreFiles(listing, vm::loadMore) }
+            }
         }
     }
 
     if (confirm) {
         // Everything on the card: formatting it is quicker, as TrailCam Go offers.
-        DeleteDialog(chosen.size, offerFormat = chosen.size == all.size, onCancel = { confirm = false }) { format ->
+        DeleteDialog(chosen.size, offerFormat = mayOfferFormat(chosen.size, all.size, listing), onCancel = { confirm = false }) { format ->
             if (format) vm.formatCard() else vm.delete(chosen)
             confirm = false
             stopSelecting()
@@ -233,8 +275,26 @@ fun GalleryTab(vm: AppViewModel) {
     }
 }
 
+/** How many files there are, or only how many are loaded so far. */
 @Composable
-private fun GroupHeader(title: String, count: Int) {
+private fun countText(count: Int, partial: Boolean) =
+    pluralStringResource(if (partial) R.plurals.files_loaded else R.plurals.files_count, count, count)
+
+/** Under the files loaded, while the card has more. */
+@Composable
+private fun MoreFiles(listing: Listing, onRetry: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (listing.failed) {
+            Text(stringResource(R.string.err_more_files), style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = onRetry) { Text(stringResource(R.string.try_again)) }
+        } else {
+            CircularProgressIndicator(Modifier.size(28.dp))
+        }
+    }
+}
+
+@Composable
+private fun GroupHeader(title: String, count: Int, partial: Boolean) {
     Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 16.dp, bottom = 8.dp)) {
         Text(
             title,
@@ -242,7 +302,7 @@ private fun GroupHeader(title: String, count: Int) {
             modifier = Modifier.weight(1f),
         )
         Text(
-            pluralStringResource(R.plurals.files_count, count, count),
+            countText(count, partial),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -386,3 +446,6 @@ fun DeleteDialog(count: Int, offerFormat: Boolean = false, onCancel: () -> Unit,
 }
 
 private const val COLUMNS = 3
+
+// Grid items left below the screen when the next files are asked for: three rows.
+private const val LOAD_AHEAD = 9

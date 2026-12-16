@@ -126,6 +126,15 @@
         <item quantity="many">%1$d plików</item>
         <item quantity="other">%1$d plików</item>
     </plurals>
+    <plurals name="files_loaded">
+        <item quantity="one">Wczytano %1$d plik</item>
+        <item quantity="few">Wczytano %1$d pliki</item>
+        <item quantity="many">Wczytano %1$d plików</item>
+        <item quantity="other">Wczytano %1$d pliku</item>
+    </plurals>
+    <string name="partial_list">Na karcie może być więcej plików: filtry, foldery i liczby obejmują tylko dotychczas wczytane.</string>
+    <string name="no_files_loaded">Brak takich plików wśród dotychczas wczytanych.</string>
+    <string name="err_more_files">Nie udało się wczytać kolejnych plików.</string>
     <string name="no_files">Karta SD jest pusta.</string>
     <string name="sd_missing">Brak karty SD</string>
     <string name="sd_error">Błąd karty SD</string>

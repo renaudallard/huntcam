@@ -127,6 +127,13 @@
         <item quantity="one">%1$d file</item>
         <item quantity="other">%1$d files</item>
     </plurals>
+    <plurals name="files_loaded">
+        <item quantity="one">%1$d file loaded</item>
+        <item quantity="other">%1$d files loaded</item>
+    </plurals>
+    <string name="partial_list">The card may hold more files: filters, folders and counts cover only those loaded so far.</string>
+    <string name="no_files_loaded">None of these among the files loaded so far.</string>
+    <string name="err_more_files">Could not load more files.</string>
     <string name="no_files">The SD card is empty.</string>
     <string name="sd_missing">No SD card</string>
     <string name="sd_error">SD card error</string>

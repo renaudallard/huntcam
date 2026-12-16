@@ -45,9 +45,12 @@ import it.allard.huntcam.camera.CardException
 import it.allard.huntcam.camera.FrameSink
 import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
+import it.allard.huntcam.camera.MediaPage
+import it.allard.huntcam.camera.MediaPager
 import it.allard.huntcam.camera.Mp4Writer
 import it.allard.huntcam.camera.Setting
 import it.allard.huntcam.camera.WifiDetails
+import it.allard.huntcam.camera.newestFirst
 import it.allard.huntcam.camera.res
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -71,8 +74,6 @@ import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.time.LocalDateTime
-import java.time.ZoneOffset
-import java.util.Locale
 
 /**
  * A Wi-Fi camera driven by the TrailCam Go app: woken over BLE, then
@@ -465,22 +466,28 @@ class TrailCamCamera(
         val files = LinkedHashMap<String, MediaFile>()
         var page = 0
         while (true) {
-            val r = cmd(CMD_LIST, JSONObject().put("itemCntPerPage", PAGE_SIZE).put("pageNo", page))
-            val ret = r.optInt("getMediaListRet", 0)
-            if (ret != 0) throw IOException("media list refused ($ret)")
-            val list = r.optJSONArray("mediaFiles") ?: break
+            val r = mediaPage(page)
             val before = files.size
-            for (i in 0 until list.length()) list.optJSONObject(i)?.let(::mediaFile)?.let { files[it.id] = it }
-            AppLog.i(
-                TAG,
-                "page $page: ${list.length()} files, hasMore ${r.opt("hasMore")}, total ${r.opt("totalCount")}",
-            )
+            for ((id, f) in r.entries) if (f != null) files[id] = f
             // A page with nothing new would otherwise loop forever.
-            if (!morePages(r, page, PAGE_SIZE, list.length()) || files.size == before) break
+            if (!r.more || files.size == before) break
             page++
         }
         AppLog.i(TAG, "${files.size} files")
-        return files.values.sortedByDescending { it.time?.toEpochSecond(ZoneOffset.UTC) ?: Long.MIN_VALUE }
+        return newestFirst(files.values)
+    }
+
+    /* An old folder takes a TC100 up to 7 s a page: a full card, minutes. */
+    override fun mediaPager() = MediaPager(PAGE_SIZE, ::mediaPage)
+
+    private suspend fun mediaPage(page: Int): MediaPage {
+        val r = cmd(CMD_LIST, JSONObject().put("itemCntPerPage", PAGE_SIZE).put("pageNo", page))
+        AppLog.i(
+            TAG,
+            "page $page: ${r.optJSONArray("mediaFiles")?.length()} files, " +
+                "hasMore ${r.opt("hasMore")}, total ${r.opt("totalCount")}",
+        )
+        return parseMediaPage(r, page, PAGE_SIZE)
     }
 
     override suspend fun thumbnail(file: MediaFile): ByteArray? {
@@ -639,31 +646,6 @@ class TrailCamCamera(
         // A video save fails when this long passes without a new frame.
         const val STALL_MS = 30_000L
         const val PAGE_SIZE = 30
-
-        // fileType: 0 photo, 1 MP4, 2 AVI.
-        private val EXT = arrayOf("JPG", "MP4", "AVI")
-
-        /** id is "fileType/dirNum/mediaNum", the triple every file command takes. */
-        fun mediaFile(o: JSONObject): MediaFile? {
-            val type = o.optInt("fileType", -1)
-            if (type !in EXT.indices) return null
-            val dir = o.optInt("mediaDirNum")
-            val num = o.optInt("mediaNum")
-            // Seconds of the camera's local time, stored as if UTC.
-            val t = o.optLong("mediaTime", 0L)
-            val time = if (t > 0) LocalDateTime.ofEpochSecond(t, 0, ZoneOffset.UTC) else null
-            val ms = o.optLong("durationMs", 0L)
-            return MediaFile(
-                id = "$type/$dir/$num",
-                name = "%03d_%04d.%s".format(Locale.ROOT, dir, num, EXT[type]),
-                kind = if (type == 0) MediaKind.PHOTO else MediaKind.VIDEO,
-                size = if (type == 0 || ms <= 0) "" else "${(ms + 500) / 1000} s",
-                time = time,
-                seconds = if (type == 0 || ms <= 0) null else ((ms + 500) / 1000).toInt(),
-                key = "$type/$dir/$num@$t",
-                folder = "%03d".format(Locale.ROOT, dir),
-            )
-        }
 
         fun address(f: MediaFile): Triple<Int, Int, Int> {
             val p = f.id.split('/')

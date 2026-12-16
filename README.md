@@ -96,11 +96,14 @@ TrailCam Go ones, their advertised service and manufacturer data.
 
 - The camera's files in a grid by day, or **by card folder**; chips
   filter photos or videos, and files already saved carry a mark.
+- TrailCam Go cameras list their files **a page at a time**, more as you
+  scroll; until the end, filters, folders and counts cover the files
+  loaded so far.
 - A tap opens a file full screen to view or play it, **pinch to zoom**
   on photos and videos alike; swipe or the arrows for the next one.
 - A long press selects several to **save** or **delete** at once, both
-  with progress and a way to stop; with every file selected, delete can
-  **format the card** instead.
+  with progress and a way to stop; with every file on the card
+  listed and selected, delete can **format the card** instead.
 - Saved files go to `Pictures/HuntCam` and `Movies/HuntCam`.
 
 ### Status and settings

@@ -319,6 +319,12 @@ TrailCam Go asks for no page after an empty one, else follows `hasMore`
 (boolean or 0/1), else `totalCount`, else asks again when the page came
 back full.
 
+A TC100 (PH960W, firmware 2.3.6.0) sends neither field either: 30 files a
+page, newest first, about 1 s for page 0 and 3 to 7 s for older folders,
+so over 4 minutes for 1860 files. HuntCam's gallery reads a page at a
+time there. Pages are counted from the newest file, so they shift when
+files come or go between two requests; see `MediaPager`.
+
 ### Firmware update
 
 Only on cameras whose 512 capability has `supportotaupgrade` (not the

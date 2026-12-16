@@ -126,6 +126,15 @@
         <item quantity="many">%1$d файлов</item>
         <item quantity="other">%1$d файла</item>
     </plurals>
+    <plurals name="files_loaded">
+        <item quantity="one">Загружен %1$d файл</item>
+        <item quantity="few">Загружено %1$d файла</item>
+        <item quantity="many">Загружено %1$d файлов</item>
+        <item quantity="other">Загружено %1$d файла</item>
+    </plurals>
+    <string name="partial_list">На карте могут быть ещё файлы: фильтры, папки и счётчики учитывают только уже загруженные.</string>
+    <string name="no_files_loaded">Среди уже загруженных таких файлов нет.</string>
+    <string name="err_more_files">Не удалось загрузить остальные файлы.</string>
     <string name="no_files">SD-карта пуста.</string>
     <string name="sd_missing">Нет SD-карты</string>
     <string name="sd_error">Ошибка SD-карты</string>

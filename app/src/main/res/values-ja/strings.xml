@@ -117,6 +117,12 @@
     <plurals name="files_count">
         <item quantity="other">%1$d 個のファイル</item>
     </plurals>
+    <plurals name="files_loaded">
+        <item quantity="other">%1$d 個のファイルを読み込み済み</item>
+    </plurals>
+    <string name="partial_list">カードには他にもファイルがある可能性があります。フィルター、フォルダー、件数は読み込み済みのファイルのみが対象です。</string>
+    <string name="no_files_loaded">読み込み済みのファイルに該当するものはありません。</string>
+    <string name="err_more_files">続きのファイルを読み込めませんでした。</string>
     <string name="no_files">SD カードは空です。</string>
     <string name="sd_missing">SD カードなし</string>
     <string name="sd_error">SD カードエラー</string>

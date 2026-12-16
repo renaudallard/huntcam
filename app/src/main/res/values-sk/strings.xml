@@ -126,6 +126,15 @@
         <item quantity="many">%1$d súboru</item>
         <item quantity="other">%1$d súborov</item>
     </plurals>
+    <plurals name="files_loaded">
+        <item quantity="one">Načítaný %1$d súbor</item>
+        <item quantity="few">Načítané %1$d súbory</item>
+        <item quantity="many">Načítaného %1$d súboru</item>
+        <item quantity="other">Načítaných %1$d súborov</item>
+    </plurals>
+    <string name="partial_list">Na karte môže byť viac súborov: filtre, priečinky a počty zahŕňajú len doteraz načítané.</string>
+    <string name="no_files_loaded">Medzi doteraz načítanými súbormi nič také nie je.</string>
+    <string name="err_more_files">Ďalšie súbory sa nepodarilo načítať.</string>
     <string name="no_files">Karta SD je prázdna.</string>
     <string name="sd_missing">Žiadna karta SD</string>
     <string name="sd_error">Chyba karty SD</string>

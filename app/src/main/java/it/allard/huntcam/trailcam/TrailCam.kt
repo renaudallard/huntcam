@@ -29,12 +29,17 @@ package it.allard.huntcam.trailcam
 
 import it.allard.huntcam.camera.CameraStatus
 import it.allard.huntcam.camera.CardState
+import it.allard.huntcam.camera.MediaFile
+import it.allard.huntcam.camera.MediaKind
+import it.allard.huntcam.camera.MediaPage
 import it.allard.huntcam.camera.SpareBattery
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.IOException
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.Calendar
+import java.util.Locale
 import java.util.UUID
 
 /*
@@ -169,6 +174,45 @@ internal fun morePages(reply: JSONObject, page: Int, pageSize: Int, received: In
     reply.has("totalCount") && !reply.isNull("totalCount") ->
         (page + 1).toLong() * pageSize < reply.optLong("totalCount")
     else -> received >= pageSize
+}
+
+/** The 768 reply to [page]; throws when the camera refused it. */
+internal fun parseMediaPage(reply: JSONObject, page: Int, pageSize: Int): MediaPage {
+    val ret = reply.optInt("getMediaListRet", 0)
+    if (ret != 0) throw IOException("media list refused ($ret)")
+    // No list at all is no files on the first page, but after a full one it may be a fault.
+    val list = reply.optJSONArray("mediaFiles") ?: return MediaPage(emptyList(), more = false, sure = page == 0)
+    val entries = (0 until list.length()).mapNotNull(list::optJSONObject).map { mediaId(it) to mediaFile(it) }
+    return MediaPage(entries, morePages(reply, page, pageSize, list.length()))
+}
+
+// fileType: 0 photo, 1 MP4, 2 AVI.
+private val EXT = arrayOf("JPG", "MP4", "AVI")
+
+/** "fileType/dirNum/mediaNum", the triple every file command takes. */
+private fun mediaId(o: JSONObject) = "${o.optInt("fileType", -1)}/${o.optInt("mediaDirNum")}/${o.optInt("mediaNum")}"
+
+/** One mediaFiles entry, null when it is of a type HuntCam does not know. */
+internal fun mediaFile(o: JSONObject): MediaFile? {
+    val type = o.optInt("fileType", -1)
+    if (type !in EXT.indices) return null
+    val dir = o.optInt("mediaDirNum")
+    val num = o.optInt("mediaNum")
+    // Seconds of the camera's local time, stored as if UTC.
+    val t = o.optLong("mediaTime", 0L)
+    val time = if (t > 0) LocalDateTime.ofEpochSecond(t, 0, ZoneOffset.UTC) else null
+    val ms = o.optLong("durationMs", 0L)
+    val id = mediaId(o)
+    return MediaFile(
+        id = id,
+        name = "%03d_%04d.%s".format(Locale.ROOT, dir, num, EXT[type]),
+        kind = if (type == 0) MediaKind.PHOTO else MediaKind.VIDEO,
+        size = if (type == 0 || ms <= 0) "" else "${(ms + 500) / 1000} s",
+        time = time,
+        seconds = if (type == 0 || ms <= 0) null else ((ms + 500) / 1000).toInt(),
+        key = "$id@$t",
+        folder = "%03d".format(Locale.ROOT, dir),
+    )
 }
 
 /** Status fields of the 512 reply; out of range values count as unknown. */
