@@ -123,6 +123,14 @@
         <item quantity="many">%1$d file</item>
         <item quantity="other">%1$d file</item>
     </plurals>
+    <plurals name="files_loaded">
+        <item quantity="one">%1$d file caricato</item>
+        <item quantity="many">%1$d file caricati</item>
+        <item quantity="other">%1$d file caricati</item>
+    </plurals>
+    <string name="partial_list">Sulla scheda possono esserci altri file: filtri, cartelle e conteggi riguardano solo quelli caricati finora.</string>
+    <string name="no_files_loaded">Nessun file di questo tipo tra quelli caricati finora.</string>
+    <string name="err_more_files">Impossibile caricare altri file.</string>
     <string name="no_files">La scheda SD è vuota.</string>
     <string name="sd_missing">Nessuna scheda SD</string>
     <string name="sd_error">Errore della scheda SD</string>

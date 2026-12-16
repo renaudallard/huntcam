@@ -120,6 +120,13 @@
         <item quantity="one">%1$d dosya</item>
         <item quantity="other">%1$d dosya</item>
     </plurals>
+    <plurals name="files_loaded">
+        <item quantity="one">%1$d dosya yüklendi</item>
+        <item quantity="other">%1$d dosya yüklendi</item>
+    </plurals>
+    <string name="partial_list">Kartta daha fazla dosya olabilir: filtreler, klasörler ve sayılar yalnızca şu ana kadar yüklenenleri kapsar.</string>
+    <string name="no_files_loaded">Şu ana kadar yüklenen dosyalar arasında bu türde dosya yok.</string>
+    <string name="err_more_files">Daha fazla dosya yüklenemedi.</string>
     <string name="no_files">SD kart boş.</string>
     <string name="sd_missing">SD kart yok</string>
     <string name="sd_error">SD kart hatası</string>

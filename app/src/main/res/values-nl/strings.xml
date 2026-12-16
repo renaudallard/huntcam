@@ -120,6 +120,13 @@
         <item quantity="one">%1$d bestand</item>
         <item quantity="other">%1$d bestanden</item>
     </plurals>
+    <plurals name="files_loaded">
+        <item quantity="one">%1$d bestand geladen</item>
+        <item quantity="other">%1$d bestanden geladen</item>
+    </plurals>
+    <string name="partial_list">Er kunnen meer bestanden op de kaart staan: filters, mappen en aantallen gelden alleen voor wat tot nu toe is geladen.</string>
+    <string name="no_files_loaded">Niets van dit type bij de tot nu toe geladen bestanden.</string>
+    <string name="err_more_files">Kon geen bestanden meer laden.</string>
     <string name="no_files">De SD-kaart is leeg.</string>
     <string name="sd_missing">Geen SD-kaart</string>
     <string name="sd_error">SD-kaartfout</string>

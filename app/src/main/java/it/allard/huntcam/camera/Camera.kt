@@ -112,6 +112,10 @@ interface Camera {
 
     /** May leave capture mode, call [setMode] afterwards, also when it fails. */
     suspend fun listMedia(): List<MediaFile>
+
+    /** A new listing to read page by page, or null when the camera lists everything at once, see [listMedia]. */
+    fun mediaPager(): MediaPager? = null
+
     suspend fun thumbnail(file: MediaFile): ByteArray?
 
     /** When [file] was shot, read from the file itself, or null when it does not say. */

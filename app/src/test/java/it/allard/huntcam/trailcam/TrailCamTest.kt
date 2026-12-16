@@ -29,11 +29,14 @@ package it.allard.huntcam.trailcam
 
 import it.allard.huntcam.camera.CardState
 import it.allard.huntcam.camera.SpareBattery
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import java.util.UUID
 
 class TrailCamTest {
@@ -159,5 +162,33 @@ class TrailCamTest {
         assertEquals(SpareBattery(null, false), s.spare)
         assertEquals(CardState.MISSING, deviceStatus(org.json.JSONObject("""{"sdFreeMB":-1,"sdTotalMB":-1}""")).card)
         assertEquals(CardState.ERROR, deviceStatus(org.json.JSONObject("""{"sdFreeMB":0,"sdTotalMB":0,"sdCardFormatErr":1}""")).card)
+    }
+
+    @Test
+    fun mediaPageReply() {
+        val p = parseMediaPage(
+            JSONObject(
+                """{"getMediaListRet":0,"mediaFiles":[
+                {"fileType":0,"mediaDirNum":100,"mediaNum":7,"mediaTime":1767225600},
+                {"fileType":1,"mediaDirNum":100,"mediaNum":6,"mediaTime":0,"durationMs":9600},
+                {"fileType":9,"mediaDirNum":100,"mediaNum":5}]}""",
+            ),
+            0, 3,
+        )
+        assertEquals(listOf("0/100/7", "1/100/6", "9/100/5"), p.entries.map { it.first })
+        assertEquals(listOf("100_0007.JPG", "100_0006.MP4", null), p.entries.map { it.second?.name })
+        assertEquals("0/100/7@1767225600", p.entries[0].second?.key)
+        assertEquals(10, p.entries[1].second?.seconds)
+        assertTrue(p.more)
+        assertTrue(p.sure)
+    }
+
+    @Test
+    fun mediaPageWithoutAList() {
+        assertTrue(parseMediaPage(JSONObject("{}"), 0, 30).sure)
+        val later = parseMediaPage(JSONObject("{}"), 2, 30)
+        assertFalse(later.more)
+        assertFalse(later.sure)
+        assertThrows(IOException::class.java) { parseMediaPage(JSONObject("""{"getMediaListRet":-1}"""), 0, 30) }
     }
 }

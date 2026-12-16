@@ -56,8 +56,10 @@ import it.allard.huntcam.camera.CameraStatus
 import it.allard.huntcam.camera.CaptureMode
 import it.allard.huntcam.camera.CardException
 import it.allard.huntcam.camera.FoundCamera
+import it.allard.huntcam.camera.Listing
 import it.allard.huntcam.camera.MediaFile
 import it.allard.huntcam.camera.MediaKind
+import it.allard.huntcam.camera.MediaPager
 import it.allard.huntcam.camera.RecordingEvent
 import it.allard.huntcam.camera.Setting
 import it.allard.huntcam.ui.FrameGrabber
@@ -142,6 +144,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _media = MutableStateFlow<List<MediaFile>?>(null)
     val media: StateFlow<List<MediaFile>?> = _media.asStateFlow()
+
+    /** How much of the card [media] covers. */
+    private val _listing = MutableStateFlow(Listing())
+    val listing: StateFlow<Listing> = _listing.asStateFlow()
+
+    /* The gallery's listing while it loads by pages; null when it came whole, and out of the gallery. */
+    private var pager: MediaPager? = null
+
+    /* A page or a thumbnail, in turn: a thumbnail asked for during a slow page would time out. */
+    private val paging = Mutex()
 
     private val _resolutions = MutableStateFlow<Map<CaptureMode, String>>(emptyMap())
     val resolutions: StateFlow<Map<CaptureMode, String>> = _resolutions.asStateFlow()
@@ -449,6 +461,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _recording.value = false
         _recordingSince.value = null
         _media.value = null
+        pager = null
+        _listing.value = Listing()
         _savedIds.value = savedFiles.getStringSet(found.device.address, null).orEmpty().toSet()
         _settings.value = null
         _sound.value = false
@@ -1105,20 +1119,78 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * camera in playback mode, as its app does on each visit. In capture
      * mode a few thumbnail requests at once made its web server die.
      */
-    fun openGallery() = queue { cam ->
-        try {
-            restoringMode(cam) { _media.value = cam.listMedia() }
-        } catch (e: IOException) {
-            // The last list would fetch thumbnails with the camera out of playback.
-            _media.value = null
-            throw e
+    fun openGallery() {
+        pager = null
+        // The last list stays up meanwhile, but says nothing of the card any more.
+        _listing.update { Listing(partial = it.partial) }
+        queue { cam ->
+            try {
+                restoringMode(cam) {
+                    val p = cam.mediaPager()
+                    if (p == null) {
+                        _media.value = cam.listMedia()
+                        _listing.value = Listing(complete = true)
+                    } else {
+                        // The first page only; the rest comes as the gallery scrolls, see loadMore.
+                        transfer.withLock { paging.withLock { p.step() } }
+                        pager = p
+                        showPages(p)
+                    }
+                }
+            } catch (e: IOException) {
+                // The last list would fetch thumbnails with the camera out of playback.
+                _media.value = null
+                _listing.value = Listing()
+                throw e
+            }
+        }
+    }
+
+    private fun showPages(p: MediaPager) {
+        _media.value = p.files
+        _listing.update { it.copy(more = p.more, partial = !p.complete, complete = p.complete) }
+    }
+
+    /**
+     * Load the next files, when the gallery nears the end of those it has.
+     * The camera is held for a page at a time, between its other commands
+     * and transfers, and without the rest of the screen waiting.
+     */
+    fun loadMore() {
+        val p = pager ?: return
+        if (_listing.value.loading || !p.more) return
+        _listing.update { it.copy(loading = true, failed = false) }
+        viewModelScope.launch {
+            var failed = false
+            try {
+                val before = _media.value?.size
+                // A page may hold nothing new, when files came or went.
+                while (pager === p && p.more && _media.value?.size == before) {
+                    control.withLock {
+                        // Left, or listed anew, while waiting.
+                        if (pager === p) {
+                            transfer.withLock { paging.withLock { p.step() } }
+                            if (pager === p) showPages(p)
+                        }
+                    }
+                }
+            } catch (e: IOException) {
+                AppLog.w(TAG, "next page", e)
+                failed = true
+            } finally {
+                if (pager === p) _listing.update { it.copy(loading = false, failed = failed) }
+            }
         }
     }
 
     /** Leaving the gallery: back to capture mode, once the save in progress is done. */
-    fun closeGallery() = queue { cam ->
-        _saving.first { it == null }
-        backToCapture(cam)
+    fun closeGallery() {
+        pager = null
+        _listing.update { Listing(partial = it.partial) }
+        queue { cam ->
+            _saving.first { it == null }
+            backToCapture(cam)
+        }
     }
 
     /** Settings are read in playback mode on Wildlife cameras, like the gallery. */
@@ -1162,7 +1234,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val cam = _camera.value ?: return null
         // Not while the camera changes mode for the gallery.
         _busy.first { !it }
-        val bytes = cam.thumbnail(file) ?: return null
+        val bytes = (if (pager != null) paging.withLock { cam.thumbnail(file) } else cam.thumbnail(file)) ?: return null
         val img = withContext(Dispatchers.Default) { decodeScaled(bytes, THUMB_PX) } ?: return null
         thumbs.put(savedKey(file), img)
         // The newest picture shows on the camera's card at home.
@@ -1211,6 +1283,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val list = _media.value?.let { shown(it, _filter.value, _byFolder.value) } ?: return
         val i = list.indexOfFirst { it.id == _preview.value?.file?.id }
         if (i < 0) return
+        if (i + step >= list.lastIndex) loadMore()
         list.getOrNull(i + step)?.let(::view)
     }
 
@@ -1314,6 +1387,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         _deleting.value = i to files.size
                         // A camera that stopped answering ends the loop, but must not
                         // hide that the files before it are gone.
+                        pager?.deleting()
                         val ok = try {
                             cam.delete(f)
                         } catch (e: IOException) {
@@ -1321,7 +1395,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             break
                         }
                         AppLog.i(TAG, "delete ${f.name}: ${if (ok) "ok" else "refused"}")
-                        if (ok) gone += f.id
+                        if (ok) {
+                            gone += f.id
+                            pager?.deleted(f.id)
+                        }
                     }
                 }
             } catch (e: CancellationException) {
@@ -1342,11 +1419,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Erase the whole card instead of deleting its files one by one. */
+    /** Erase the whole card instead of deleting its files one by one; never with files on it not listed. */
     fun formatCard() = command { cam ->
+        if (!_listing.value.complete) return@command fail(R.string.err_format)
         AppLog.i(TAG, "format the card")
         if (!cam.formatCard()) return@command fail(R.string.err_format)
         _media.value = emptyList()
+        pager = null
+        _listing.value = Listing(complete = true)
         closeView()
         refreshStatus()
     }

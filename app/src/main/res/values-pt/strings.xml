@@ -123,6 +123,14 @@
         <item quantity="many">%1$d arquivos</item>
         <item quantity="other">%1$d arquivos</item>
     </plurals>
+    <plurals name="files_loaded">
+        <item quantity="one">%1$d arquivo carregado</item>
+        <item quantity="many">%1$d arquivos carregados</item>
+        <item quantity="other">%1$d arquivos carregados</item>
+    </plurals>
+    <string name="partial_list">Pode haver mais arquivos no cartão: filtros, pastas e contagens abrangem apenas os já carregados.</string>
+    <string name="no_files_loaded">Nenhum arquivo deste tipo entre os já carregados.</string>
+    <string name="err_more_files">Não foi possível carregar mais arquivos.</string>
     <string name="no_files">O cartão SD está vazio.</string>
     <string name="sd_missing">Sem cartão SD</string>
     <string name="sd_error">Erro no cartão SD</string>
